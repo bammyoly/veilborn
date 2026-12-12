@@ -1,6 +1,6 @@
-import React from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Shield, Swords } from 'lucide-react';
-import { FIGHTER_ROSTER, getContractsForChain } from '../contracts';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, Shield, Swords, X } from 'lucide-react';
+import { FIGHTER_ROSTER, getContractsForChain, type FighterArchetype } from '../contracts';
 import { FIGHTER_STORIES } from '../contracts/fighterStories';
 
 const pages = [
@@ -65,19 +65,46 @@ function Guide() {
 }
 
 function Combatants() {
+  const [selected, setSelected] = useState<FighterArchetype | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!selected) return;
+    const dialog = dialogRef.current;
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const close = dialog?.querySelector<HTMLButtonElement>('[data-close-story]');
+    close?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setSelected(null); return; }
+      if (event.key !== 'Tab' || !dialog) return;
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+      if (!controls.length) { event.preventDefault(); dialog.focus(); return; }
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = oldOverflow; triggerRef.current?.focus(); };
+  }, [selected]);
+  const history = selected ? FIGHTER_STORIES[selected.id] : null;
   return <><p className="text-xs text-amber-300 mt-6">The clans, stories and abilities below are character lore, not separate on-chain combat effects. All fighters use the shared combat rules.</p>
     <p className="mt-2 text-sm text-stone-400">Select a combatant to uncover their story.</p>
-    <div className="mt-5 grid items-start gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">{FIGHTER_ROSTER.map(f => {
-      const history = FIGHTER_STORIES[f.id];
-      return <article key={f.id} className="overflow-hidden rounded-2xl border border-stone-800 bg-stone-950">
-        <details className="combatant-story group">
-          <summary className="cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-amber-300">
-            <img src={f.image} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover object-top"/>
-            <span className="block p-4"><span className="block text-[10px] font-black uppercase tracking-widest text-red-400">{f.realm} · {f.title}</span><span className="font-veil block text-xl font-black text-white mt-1">{f.name}</span><span className="mt-2 block text-xs text-stone-400">{history.clan}</span><span className="combatant-story-toggle mt-4 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300"><span className="story-closed">Read story</span><span className="story-open">Close story</span><ArrowRight className="h-4 w-4" aria-hidden="true"/></span></span>
-          </summary>
-          <div className="border-t border-stone-800 px-4 pb-5 pt-4"><h2 className="font-veil text-sm font-black text-amber-200">{history.clan}</h2><p className="mt-3 text-sm leading-6 text-stone-300">{history.story}</p><p className="mt-4 text-xs font-bold text-amber-300">{f.abilityName}</p><p className="mt-1 text-xs leading-5 text-stone-400">{f.abilityDescription}</p></div>
-        </details>
-      </article>})}</div>
+    <div className="mt-5 grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">{FIGHTER_ROSTER.map(f => <article key={f.id} className="overflow-hidden rounded-2xl border border-stone-800 bg-stone-950">
+      <button type="button" aria-haspopup="dialog" aria-label={`Read ${f.name}'s story`} onClick={event => { triggerRef.current = event.currentTarget; setSelected(f); }} className="group block h-full w-full text-left transition hover:bg-stone-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-amber-300">
+        <img src={f.image} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover object-top"/>
+        <span className="block p-4"><span className="block text-[10px] font-black uppercase tracking-widest text-red-400">{f.realm} · {f.title}</span><span className="font-veil block text-xl font-black text-white mt-1">{f.name}</span><span className="mt-2 block text-xs text-stone-400">{FIGHTER_STORIES[f.id].clan}</span><span className="mt-4 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">Read story <ArrowRight className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true"/></span></span>
+      </button>
+    </article>)}</div>
+    {selected && history && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm sm:p-6" onClick={event => { if (event.target === event.currentTarget) setSelected(null); }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="combatant-story-title" aria-describedby="combatant-story-text" tabIndex={-1} className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-amber-700/60 bg-[#0b0910] shadow-2xl focus:outline-none">
+        <button type="button" data-close-story onClick={() => setSelected(null)} aria-label="Close combatant story" className="absolute right-3 top-3 z-10 rounded-full border border-stone-600 bg-black/85 p-2 text-white hover:border-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"><X className="h-5 w-5" aria-hidden="true"/></button>
+        <div className="grid md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <div className="flex items-center justify-center bg-black p-3 sm:p-4"><img src={selected.image} alt={`Full portrait of ${selected.name}`} className="max-h-[45vh] w-auto max-w-full object-contain md:max-h-[78vh]"/></div>
+          <div className="flex flex-col justify-center p-5 sm:p-8 md:pr-12"><p className="text-xs font-black uppercase tracking-[.2em] text-red-400">{selected.realm} realm · {history.clan}</p><h2 id="combatant-story-title" className="font-veil mt-2 text-3xl font-black text-amber-200 sm:text-4xl">{selected.name}</h2><p className="mt-2 text-sm font-bold text-stone-300">{selected.title} · {selected.weapon}</p><div className="my-5 h-px bg-gradient-to-r from-amber-600/70 via-red-900 to-transparent"/><p className="text-xs font-black uppercase tracking-[.2em] text-amber-400">The story</p><p id="combatant-story-text" className="mt-3 text-sm leading-7 text-stone-200">{history.story}</p><div className="mt-6 rounded-xl border border-amber-800/40 bg-amber-950/15 p-4"><p className="text-xs font-black uppercase tracking-wider text-amber-300">{selected.abilityName}</p><p className="mt-2 text-xs leading-6 text-stone-300">{selected.abilityDescription}</p><p className="mt-2 text-xs text-stone-400">Character lore only; combat uses shared on-chain rules.</p></div></div>
+        </div>
+      </div>
+    </div>}
   </>;
 }
 

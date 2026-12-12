@@ -512,10 +512,3 @@ button:not(:disabled):active { animation:veil-button-press 160ms ease-out; }
   .ritual-detail-content,.ritual-progress-fill.is-playing,.sealed-orbit-ring,.sealed-emblem { animation:none !important; }
   .ritual-step-button,.ritual-step-node { transition:none; }
 }
-.combatant-story summary::-webkit-details-marker { display:none; }
-.combatant-story .story-open { display:none; }
-.combatant-story[open] .story-closed { display:none; }
-.combatant-story[open] .story-open { display:inline; }
-.combatant-story[open] .combatant-story-toggle svg { transform:rotate(90deg); }
-.combatant-story-toggle svg { transition:transform .2s; }
-@media (prefers-reduced-motion:reduce) { .combatant-story-toggle svg { transition:none; } }

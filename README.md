@@ -2,10 +2,10 @@
 
 VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**. Players summon encrypted fighters, build squads, fight three-lane battles, complete quests, fuse matching fighters and host four- or eight-player tournaments with confidential cSHARD prizes. Smart contracts operate on encrypted fighter data; the player can request authorized decryption of their own fighters.
 
-> **Testnet prototype, not production financial software.** Contracts, privacy and economics have not been independently audited. Wallet addresses and other metadata remain public; hidden opponent details in the interface are not on-chain anonymity.
+> **Testnet prototype, not production financial software.** Contracts, privacy and economics have not been independently audited. Wallet addresses and other metadata remain public; hidden opponent details in the interface are not on-chain anonymity. Dependency audit findings, including a critical MongoDB driver advisory, require remediation and compatibility testing; a package advisory alone does not establish exploitation.
 
-**App:**: https://veilborn-ten.vercel.app/
-**Demo video:**  
+**App:** `https://veilborn-ten.vercel.app/` (testnet). The domain has been flagged by Zerion/Blockaid; do not bypass a wallet warning. The reason and any classification review remain unresolved.  
+**Demo video:** Not yet supplied. The in-game transition clips are not a submission demo.  
 **Network:** Ethereum Sepolia (`11155111`). Players need Sepolia ETH for gas.  
 **In-app guides:** `/guide`, `/combatants` and `/protocol`, linked from the landing page.
 
@@ -40,6 +40,72 @@ VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**.
 **Forge recovery:** After reservation, the UI attempts proof retrieval and prompts for the second wallet confirmation. Until successful settlement, inputs remain locked as `IN FORGE`. Use the Barracks recovery banner or Twin Forge page to resume verification or cancel and return escrow. A pending state is not a completed fusion.
 
 **Controls and presentation:** Quest and fight squad pickers are collapsed until opened; formations in Barracks can also be collapsed. Five local MP4 clips provide skippable, muted fight-entry, result and summon transitions; the landing hero has a separate muted, pausable background scene with a still fallback for reduced-motion users; they do not perform or delay wallet transactions. Reduced-motion preferences are respected. Sound is opt-in. The user-supplied background track is included at `frontend/public/audio/music.mp3`. Sound is opt-in and can be muted; ensure you have the rights needed to distribute the track with the game.
+
+## Architecture
+
+```text
+ Player's browser / wallet
+        |
+        v
+ React + Vite frontend  ---- optional authenticated API ----> Express backend
+        |                   (profiles and squad presets)       |        |
+        |                                                      |        +--> Telegram watcher/webhook
+        |                                                      v             (optional host alerts)
+        |                                                   MongoDB
+        |                                             (or local JSON in development)
+        |
+        +---- wallet-signed transactions / reads ----> Ethereum Sepolia
+        |                                               |
+        |                      +------------------------+----------------------+
+        |                      |                        |                      |
+        |                VeilbornArenaTen       VeilShardOnce            Tournament V3
+        |                fights, fighters,      confidential cSHARD      brackets, prize
+        |                quests and forge       and starter faucet       funding and claims
+        |                      |
+        |                VeilFHECircuitTen
+        |                encrypted computation
+        |
+        +---- Zama SDK / FHEVM relayer ----> authorized decryption and public proofs
+```
+
+- **Frontend and wallet:** React, Vite, RainbowKit and wagmi handle the interface, wallet connection and Sepolia transactions. The frontend reads contract addresses and ABIs from its deployment manifest. Wallet signatures and transactions require user approval; the site should never ask for a recovery phrase or private key.
+- **Confidential game state:** The arena and FHE circuit operate on encrypted fighter data; `VeilShardOnce` supplies confidential test-token balances. The owner can request authorized decryption. Fight outcomes and other eligible results can be publicly decrypted and proof-verified; public metadata remains visible. Lobby pot transfers occur during the fight, not during the separate result-verification transaction.
+- **Tournaments:** The separate V3 contract manages host prize escrow, registration, committed squads, brackets, deadlines, and proof-verified prize or refund transfers. Matches are played and verified through the arena.
+- **Optional backend:** The Express API stores profiles and saved squad names/IDs in MongoDB when configured; signed wallet challenges protect relevant writes and squad access. Without a configured frontend API URL, supported profile and squad features use browser-local storage. The optional Telegram worker watches the configured arena and sends host notifications after confirmations. The backend does not settle fights or custody user wallet keys.
+
+## Project structure
+
+```text
+veilborn/
+├── README.md                       # This guide (only published Markdown file)
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx                 # Main game shell, wallet and in-game flows
+│   │   ├── components/             # Landing, Combatants, squads, quests, tournaments, UI
+│   │   ├── contracts/              # ABIs, active deployment manifest and fighter lore
+│   │   ├── lib/                    # Zama SDK, wallet config, API, decryption and helpers
+│   │   ├── index.css               # Shared styles and animations
+│   │   └── main.tsx                # React, wallet and query providers
+│   ├── public/                     # Character art, video, audio and static assets
+│   ├── scripts/                    # UI tests and explicitly guarded testnet utilities
+│   ├── package.json                # Frontend dependencies and scripts
+│   └── vercel.json                 # Vite and SPA routing for Vercel
+├── contracts/
+│   ├── contracts/                  # Solidity arena, FHE circuit, cSHARD and tournaments
+│   ├── deployments/                # Active network deployment manifest
+│   ├── deployment-staging/         # Staged deployment and transaction journals
+│   ├── scripts/                    # Deployment, export and guarded smoke-test scripts
+│   └── test/                       # Hardhat and mock-FHE contract tests
+├── backend/
+│   ├── src/                        # Express API, wallet authentication and Telegram worker
+│   ├── scripts/                    # Telegram setup and database-reset safeguards/tests
+│   ├── clear-db.js                 # Guarded MongoDB document reset (dry run by default)
+│   └── .env.example                # Environment-variable template; no real credentials
+├── deployment-archive/             # Historical deployment manifests and selected ABIs
+└── .gitignore                      # Secrets, generated files and documentation policy
+```
+
+Only `README.md` at the repository root is intended for publication among Markdown files. Keep actual `.env` files, private keys, database credentials and bot tokens out of version control. Historical contracts and archives are separate from the active deployment.
 
 ## Host or join a prize tournament
 
@@ -113,18 +179,18 @@ npm test
 
 The frontend deployment manifest points to Sepolia. The backend is optional: without `VITE_API_URL`, supported profile and squad storage is browser-local; configured API failures do not silently fall back. To use the API, configure `VITE_API_URL` in the frontend and follow the backend and Telegram setup below. Atlas and Telegram have not been tested end-to-end with live services. When on-chain quests are unavailable, the app does not offer the former browser-only quest mode.
 
-For static hosting, configure SPA fallback/rewrite to `index.html` for `/guide`, `/combatants`, and `/protocol`. Media files are under `frontend/public/video/`; the supplied music is at `frontend/public/audio/music.mp3`.
+For Vercel, set the project root to `frontend`; `frontend/vercel.json` configures the SPA fallback for `/guide`, `/combatants`, and `/protocol`. For other static hosts, configure an equivalent rewrite to `index.html`. Media files are under `frontend/public/video/`; the supplied music is at `frontend/public/audio/music.mp3`.
 
 ## Backend and Telegram lobby alerts
 
-1. In `backend`, run `npm ci`, copy `.env.example` to `.env`, and privately configure `MONGODB_URI`, `AUTH_SECRET` (at least 32 random characters), `CORS_ORIGINS`, `NODE_ENV=production` and `PORT`. Host an HTTPS-accessible backend with persistent MongoDB and **one worker**. Set frontend `VITE_API_URL` to the backend origin and redeploy the frontend.
+1. In `backend`, run `npm ci`, copy `.env.example` to `.env`, and privately configure `MONGODB_URI`, `AUTH_SECRET` (at least 32 random characters), `CORS_ORIGINS`, `NODE_ENV=production` and `PORT`. Host an HTTPS-accessible backend with persistent MongoDB and **one worker**. Set `CORS_ORIGINS` to the exact frontend origin with no trailing slash (comma-separated for multiple origins). Set frontend `VITE_API_URL` to the backend origin and redeploy the frontend.
 2. Create a bot through Telegram BotFather. If a bot token was shared in chat or otherwise exposed, **revoke it and generate a replacement**. Privately set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (without @), `TELEGRAM_WEBHOOK_SECRET` (random letters, digits, `_` or `-`), `SEPOLIA_RPC_URL`, and the active `ARENA_ADDRESS` in the backend. Never put secrets in frontend variables or source control. Optionally set `TELEGRAM_START_BLOCK` before the first startup to backfill historical events.
 3. In a trusted terminal, privately export the same bot token and webhook secret, plus `TELEGRAM_WEBHOOK_URL` set to your HTTPS backend's `/api/telegram/webhook` endpoint. Run `npm run telegram:webhook` from `backend`. Do not put credentials in commands or chat. Telegram supports only one webhook per bot.
 4. In Veil Lobby, connect your wallet, choose **Connect Telegram**, sign the wallet challenge, open the one-time link and press Start in the bot. The link expires after ten minutes. Check status in the lobby. A second wallet challenging the host creates a fight; after six confirmations the backend alerts the linked host. A separate result alert follows proof verification.
 
 **Configuration notes:** Use the bot username without `@`. `TELEGRAM_WEBHOOK_SECRET` is a separate random shared secret, not the BotFather token; generate one privately with `openssl rand -hex 32`, use the same value for backend configuration and webhook registration, and never share it. The registration script reads shell environment variables, not `backend/.env` automatically. For a keyless Sepolia test RPC, `https://ethereum-sepolia-rpc.publicnode.com` is supported; production-like monitoring should use a provider with suitable uptime, rate limits and `eth_getLogs` history. `TOURNAMENT_V2_ADDRESS` is only for the optional **legacy V2** discovery endpoint. Leave it empty for the current V3 arena; do not put the V3 address in this setting. V3 discovery reads the current manifest on-chain.
 
-A hosted backend, MongoDB, webhook and live end-to-end Telegram delivery have not been verified here. Sleeping hosts delay alerts; retries or reorganizations can produce duplicates. A single configured watcher tracks one arena address, so switching deployments also requires updating its backend configuration. Alerts are not tournament registration notifications.
+The hosted backend health endpoint has reported MongoDB connected, but authenticated hosted workflows, webhook configuration and live end-to-end Telegram delivery have not been verified here. Sleeping hosts delay alerts; retries or reorganizations can produce duplicates. A single configured watcher tracks one arena address, so switching deployments also requires updating its backend configuration. Alerts are not tournament registration notifications.
 
 ### Tournament backups
 
@@ -132,7 +198,12 @@ Keep a private backup of each tournament reveal secret **and its ordered three f
 
 ### Database reset (optional and destructive)
 
-No database reset is required for an on-chain redeployment. A MongoDB wipe deletes profiles, squads, links, jobs and notification cursors, but not on-chain assets or browser-local data. First back up the exact test database and stop workers. From `backend`, `npm run db:clear -- --db veilborn` is a dry run. Only after reviewing its exact host and database, the guarded execute form is `npm run db:clear -- --db veilborn --execute --confirm-db veilborn --confirm-host YOUR-CLUSTER-HOST --confirm-wipe DELETE_ALL_DOCUMENTS`. A failure can leave a partial wipe. Never include credentials in the command.
+No database reset is required for an on-chain redeployment. A MongoDB wipe deletes **every document** in the chosen database, including profiles, squads, Telegram links, jobs and notification cursors. It does not delete on-chain assets or browser-local data. It retains collections and indexes; a failure can leave a partial wipe.
+
+1. Back up the exact **test** database, stop backend workers, and privately configure `MONGODB_URI` in `backend/.env` (or the process environment). Never put credentials in the command or share the URI.
+2. From `backend`, run `npm ci` if needed, then run the dry run: `node clear-db.js --db veilborn` (use your actual database name). Check the printed host, database and collection counts.
+3. Only if they are correct, execute: `node clear-db.js --db veilborn --execute --confirm-db veilborn --confirm-host YOUR-CLUSTER-HOST --confirm-wipe DELETE_ALL_DOCUMENTS`. Replace `YOUR-CLUSTER-HOST` with the exact hostname from the dry run, and use your actual database name in both database arguments. The script deletes without further prompts; the confirmations are mandatory.
+4. Restart the backend worker. `node clear-db.js --help` shows usage. The equivalent npm command is `npm run db:clear --` followed by the same arguments.
 
 ### Before pushing to GitHub
 

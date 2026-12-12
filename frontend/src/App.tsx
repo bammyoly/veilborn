@@ -25,7 +25,6 @@ import {
   Skull,
   ShoppingBag,
   Award,
-  Wand2,
   ChevronRight,
   Menu,
   X,
@@ -54,7 +53,6 @@ import {
   unpackFighter,
   unpackBattleMask,
   REALMS,
-  type FighterArchetype,
   type UnpackedBattleResult,
 } from "./contracts";
 import {
@@ -335,26 +333,6 @@ export function App() {
   const { openConnectModal } = useConnectModal();
   const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount();
   const { data: wagmiWalletClient } = useWalletClient();
-
-  const [previewArchetype, setPreviewArchetype] = useState<FighterArchetype | null>(null);
-  const previewDialogRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!previewArchetype) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = previewDialogRef.current;
-    dialog?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); setPreviewArchetype(null); return; }
-      if (event.key !== "Tab" || !dialog) return;
-      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'));
-      if (!controls.length) { event.preventDefault(); return; }
-      const first = controls[0], last = controls[controls.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); previous?.focus(); };
-  }, [previewArchetype]);
 
   const activeAccount: Address | null = wagmiConnected && wagmiAddress ? wagmiAddress : null;
   const activeWalletClient: WalletClient | null = wagmiWalletClient ?? null;
@@ -2135,6 +2113,7 @@ export function App() {
   if (!activeAccount) {
     return (
       <div className="min-h-screen bg-[#050407] text-stone-100 flex flex-col">
+        <DesktopExperienceNotice showOnDesktop />
         {/* Full-Screen Hero Arena */}
         <section className="relative min-h-[88vh] w-full flex flex-col items-center justify-center overflow-hidden border-b border-red-900/40">
           <HeroScene />
@@ -2190,64 +2169,8 @@ export function App() {
           </div>
         </section>
 
-        <LandingExperience onConnect={() => openConnectModal?.()} onPreview={setPreviewArchetype} />
+        <LandingExperience onConnect={() => openConnectModal?.()} />
         <footer className="border-t border-stone-900 py-6 text-center text-xs text-stone-500">VEILBORN · Experimental Sepolia testnet game</footer>
-
-        {/* Preview Archetype Modal on Landing */}
-        {previewArchetype && (
-          <div
-            onClick={() => setPreviewArchetype(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
-          >
-            <div
-              ref={previewDialogRef} role="dialog" aria-modal="true" aria-label={`${previewArchetype.name} preview`} tabIndex={-1}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xl rounded-2xl border-2 border-amber-500/60 bg-[#0b0910] overflow-hidden grid grid-cols-1 sm:grid-cols-12"
-            >
-              <div className="sm:col-span-5 bg-black">
-                <img
-                  src={previewArchetype.image}
-                  alt={previewArchetype.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
-              <div className="sm:col-span-7 p-6 flex flex-col justify-between space-y-4">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-widest text-red-400">
-                    {previewArchetype.realm} Realm Combatant
-                  </span>
-                  <h3 className="font-veil text-2xl font-black text-white mt-0.5">
-                    {previewArchetype.name}
-                  </h3>
-                  <p className="text-xs font-bold text-amber-400">
-                    {previewArchetype.title} · {previewArchetype.weapon}
-                  </p>
-                  <div className="mt-3 rounded-xl bg-amber-950/30 border border-amber-500/40 p-3 space-y-1">
-                    <div className="text-xs font-black text-amber-300 flex items-center gap-1.5">
-                      <Wand2 className="w-3.5 h-3.5" /> {previewArchetype.abilityName}
-                    </div>
-                    <div className="text-[11px] font-bold text-red-300">
-                      Theme only: {previewArchetype.abilityTrigger}
-                    </div>
-                    <p className="text-xs text-stone-200 leading-relaxed">
-                      {previewArchetype.abilityDescription}
-                    <span className="block mt-2 text-amber-200">Named abilities are flavor; combat uses shared realm and speed rules.</span>
-                    </p>
-                  </div>
-                  <p className="text-xs text-stone-300 mt-3 leading-relaxed italic">
-                    &ldquo;{previewArchetype.lore}&rdquo;
-                  </p>
-                </div>
-                <button
-                  onClick={() => setPreviewArchetype(null)}
-                  className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 font-bold text-xs uppercase tracking-wider text-white"
-                >
-                  Close Preview
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
 
       </div>
@@ -3569,64 +3492,6 @@ export function App() {
             : undefined
         }
       />
-
-      {/* ===================================================================
-          PREVIEW ARCHETYPE MODAL (FROM SUMMON POOL SHOWCASE)
-      =================================================================== */}
-      {previewArchetype && (
-        <div
-          onClick={() => setPreviewArchetype(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
-        >
-          <div
-            ref={previewDialogRef} role="dialog" aria-modal="true" aria-label={`${previewArchetype.name} preview`} tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-2xl border-2 border-amber-500/60 bg-[#0b0910] overflow-hidden grid grid-cols-1 sm:grid-cols-12"
-          >
-            <div className="sm:col-span-5 bg-black">
-              <img
-                src={previewArchetype.image}
-                alt={previewArchetype.name}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
-            <div className="sm:col-span-7 p-6 flex flex-col justify-between space-y-4">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-widest text-red-400">
-                  {previewArchetype.realm} Realm Combatant
-                </span>
-                <h3 className="font-veil text-2xl font-black text-white mt-0.5">
-                  {previewArchetype.name}
-                </h3>
-                <p className="text-xs font-bold text-amber-400">
-                  {previewArchetype.title} · {previewArchetype.weapon}
-                </p>
-                <div className="mt-3 rounded-xl bg-amber-950/30 border border-amber-500/40 p-3 space-y-1">
-                  <div className="text-xs font-black text-amber-300 flex items-center gap-1.5">
-                    <Wand2 className="w-3.5 h-3.5" /> {previewArchetype.abilityName}
-                  </div>
-                  <div className="text-[11px] font-bold text-red-300">
-                    Theme only: {previewArchetype.abilityTrigger}
-                  </div>
-                  <p className="text-xs text-stone-200 leading-relaxed">
-                    {previewArchetype.abilityDescription}
-                    <span className="block mt-2 text-amber-200">Named abilities are flavor; combat uses shared realm and speed rules.</span>
-                  </p>
-                </div>
-                <p className="text-xs text-stone-300 mt-3 leading-relaxed italic">
-                  &ldquo;{previewArchetype.lore}&rdquo;
-                </p>
-              </div>
-              <button
-                onClick={() => setPreviewArchetype(null)}
-                className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 font-bold text-xs uppercase tracking-wider text-white"
-              >
-                Close Dossier Preview
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ===================================================================
           3-ROUND BATTLE RESULT MODAL (100-SHARD LOBBY POT + TIERED XP)
