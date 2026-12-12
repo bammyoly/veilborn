@@ -4,8 +4,8 @@ VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**.
 
 > **Testnet prototype, not production financial software.** Contracts, privacy and economics have not been independently audited. Wallet addresses and other metadata remain public; hidden opponent details in the interface are not on-chain anonymity.
 
-**App:** Run locally using the instructions below, or use the supplied workspace preview. A permanent public app URL is not configured here.  
-**Demo video:** Not yet supplied. The in-game transition clips are not a submission demo.  
+**App:**: https://veilborn-ten.vercel.app/
+**Demo video:**  
 **Network:** Ethereum Sepolia (`11155111`). Players need Sepolia ETH for gas.  
 **In-app guides:** `/guide`, `/combatants` and `/protocol`, linked from the landing page.
 
