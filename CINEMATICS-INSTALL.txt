@@ -1,0 +1,19 @@
+VEILBORN CINEMATICS UPDATE
+
+Copy the contents of this ZIP into the matching paths in your existing project, replacing frontend/src/App.tsx. This App.tsx includes the previously delivered Forge and collapsible squad improvements; it does not change the deployment manifest. If your own App.tsx has changed since the last update, merge rather than overwrite it.
+
+Implementation files:
+  frontend/src/App.tsx
+  frontend/src/components/CinematicScene.tsx
+Assets (the video files become publicly accessible wherever your frontend is hosted):
+  frontend/public/video/into-the-realm.mp4
+  frontend/public/video/fightvictory.mp4
+  frontend/public/video/fightdefeat.mp4
+  frontend/public/video/summonstart.mp4
+  frontend/public/video/summonend.mp4
+Optional test update:
+  frontend/scripts/test-interactions.mjs
+
+Clips are muted to preserve existing music/sound controls. Skip, Escape, reduced-motion, playback-error and timeout fallbacks are included. Battle result clips appear only for funded/decrypted fight results; on-chain result verification is still separate. Summon completion plays only on a confirmed mint event. Video presentation does not perform or delay wallet transactions.
+
+Source typecheck and interaction/component browser checks passed. A complete browser-wallet journey was not exercised. Production build could not finish in the available sandbox memory. The live preview runs the Vite development server.

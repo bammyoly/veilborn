@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+pragma solidity ^0.8.27;
+
+import {FHE, ebool, euint8, euint16, euint32, euint64} from "@fhevm/solidity/lib/FHE.sol";
+
+/// @title VeilFHECircuit — External FHE Combat, Summon & Twin Forge Circuit Library
+/// @dev Invoked via DELEGATECALL from VeilbornArena so ciphertext ACL ownership stays bound to VeilbornArena.
+library VeilFHECircuit {
+    // Avoid overflow in the 16-bit battle circuit even after repeated fusions.
+    uint16 internal constant MAX_FUSED_STAT = 4095;
+
+    function rollEncryptedFighter(
+        ebool paid,
+        uint16 npcBias,
+        bool forceArchetype,
+        uint8 fixedArch
+    ) external returns (euint64) {
+        euint64 seed = FHE.randEuint64();
+        euint8 arch = forceArchetype ? FHE.asEuint8(fixedArch & 7) : FHE.and(FHE.asEuint8(seed), 7);
+
+        euint8 roll = FHE.asEuint8(FHE.shr(seed, 8));
+        ebool isLeg = FHE.ge(roll, 246);
+        ebool isEpic = FHE.ge(roll, 218);
+        ebool isRare = FHE.ge(roll, 154);
+
+        euint8 rarity = FHE.select(
+            isLeg,
+            FHE.asEuint8(4),
+            FHE.select(isEpic, FHE.asEuint8(3), FHE.select(isRare, FHE.asEuint8(2), FHE.asEuint8(1)))
+        );
+
+        euint16 tierBase = FHE.select(
+            isLeg,
+            FHE.asEuint16(125),
+            FHE.select(isEpic, FHE.asEuint16(85), FHE.select(isRare, FHE.asEuint16(55), FHE.asEuint16(30)))
+        );
+        euint16 baseOffset = FHE.add(tierBase, FHE.asEuint16(npcBias));
+
+        euint16 atk = FHE.add(baseOffset, FHE.and(FHE.asEuint16(FHE.shr(seed, 16)), 15));
+        euint16 def = FHE.add(baseOffset, FHE.and(FHE.asEuint16(FHE.shr(seed, 24)), 15));
+        euint16 spd = FHE.add(baseOffset, FHE.and(FHE.asEuint16(FHE.shr(seed, 32)), 15));
+
+        euint64 card = pack(arch, rarity, atk, def, spd, FHE.asEuint8(0));
+        return FHE.select(paid, card, FHE.asEuint64(0));
+    }
+
+    /// @notice Computes a hidden quest result from encrypted squad power and FHE randomness.
+    /// Probability is floor(clamp(power * 60 / target - 10, 5, 95)) percent,
+    /// quantized to 256 possible random values. No decrypted stats enter the contract.
+    function evaluateQuest(euint64[3] memory words, uint32 target) external returns (ebool) {
+        euint32 power = FHE.asEuint32(0);
+        for (uint256 i = 0; i < 3; i++) {
+            power = FHE.add(power, FHE.asEuint32(FHE.asEuint16(FHE.shr(words[i], 8))));
+            power = FHE.add(power, FHE.asEuint32(FHE.asEuint16(FHE.shr(words[i], 24))));
+            power = FHE.add(power, FHE.asEuint32(FHE.asEuint16(FHE.shr(words[i], 40))));
+        }
+        euint32 scaled = FHE.div(FHE.mul(power, uint32(60)), target);
+        // Clamp before subtraction so unsigned FHE arithmetic cannot underflow.
+        scaled = FHE.max(scaled, uint32(15));
+        euint32 chance = FHE.min(FHE.sub(scaled, uint32(10)), uint32(95));
+        euint32 threshold = FHE.div(FHE.mul(chance, uint32(256)), uint32(100));
+        return FHE.lt(FHE.asEuint32(FHE.randEuint8()), threshold);
+    }
+
+    function computeStrictForgedWord(
+        euint64 wordA,
+        euint64 wordB
+    ) external returns (ebool validMatch, euint64 forgedWord) {
+        euint8 archA = FHE.and(FHE.asEuint8(wordA), 7);
+        euint8 archB = FHE.and(FHE.asEuint8(wordB), 7);
+        euint8 rarA = FHE.and(FHE.asEuint8(FHE.shr(wordA, 3)), 7);
+        euint8 rarB = FHE.and(FHE.asEuint8(FHE.shr(wordB, 3)), 7);
+
+        validMatch = FHE.and(FHE.eq(archA, archB), FHE.and(FHE.eq(rarA, rarB), FHE.gt(rarA, 0)));
+
+        // Originals store zero, which represents one contributing fighter.
+        // Fused cards store the exact number of original fighters they contain.
+        euint8 countA = FHE.asEuint8(FHE.shr(wordA, 56));
+        euint8 countB = FHE.asEuint8(FHE.shr(wordB, 56));
+        euint16 aCount = FHE.asEuint16(FHE.select(FHE.eq(countA, 0), FHE.asEuint8(1), countA));
+        euint16 bCount = FHE.asEuint16(FHE.select(FHE.eq(countB, 0), FHE.asEuint8(1), countB));
+        euint16 totalCount = FHE.add(aCount, bCount);
+        validMatch = FHE.and(validMatch, FHE.le(totalCount, 255));
+
+        euint16 newAtk = _fuseStat(FHE.asEuint16(FHE.shr(wordA, 8)), FHE.asEuint16(FHE.shr(wordB, 8)));
+        euint16 newDef = _fuseStat(FHE.asEuint16(FHE.shr(wordA, 24)), FHE.asEuint16(FHE.shr(wordB, 24)));
+        euint16 newSpd = _fuseStat(FHE.asEuint16(FHE.shr(wordA, 40)), FHE.asEuint16(FHE.shr(wordB, 40)));
+        forgedWord = pack(archA, rarA, newAtk, newDef, newSpd, FHE.asEuint8(totalCount));
+    }
+
+    function evaluateThreeLanes(
+        ebool validFight,
+        euint64[3] memory atkWords,
+        euint64[3] memory defWords
+    ) external returns (ebool matchWon, euint8 resultMask) {
+        euint32 battleRng = FHE.randEuint32();
+        euint8 lanesWon = FHE.asEuint8(0);
+        euint8 rawMask = FHE.asEuint8(0);
+
+        for (uint8 i = 0; i < 3; i++) {
+            ebool won = _resolveLane(
+                atkWords[i],
+                defWords[i],
+                FHE.and(FHE.asEuint16(FHE.shr(battleRng, i * 8)), 7),
+                FHE.and(FHE.asEuint16(FHE.shr(battleRng, i * 8 + 4)), 7)
+            );
+            lanesWon = FHE.add(lanesWon, FHE.select(won, FHE.asEuint8(1), FHE.asEuint8(0)));
+            rawMask = FHE.add(rawMask, FHE.select(won, FHE.asEuint8(uint8(1) << i), FHE.asEuint8(0)));
+        }
+
+        matchWon = FHE.and(validFight, FHE.ge(lanesWon, 2));
+        rawMask = FHE.add(rawMask, FHE.select(matchWon, FHE.asEuint8(8), FHE.asEuint8(0)));
+        // Bit 4 records verified funding, so unpaid fights cannot be mistaken for a defeat.
+        resultMask = FHE.select(validFight, FHE.add(rawMask, 16), FHE.asEuint8(0));
+    }
+
+    function computeScoutClue(
+        uint8 clueType,
+        euint64[3] memory defWords,
+        euint64 myLeadWord
+    ) external returns (euint8 rawClue) {
+        if (clueType == 0) {
+            euint8 r0 = FHE.and(FHE.asEuint8(FHE.shr(defWords[0], 1)), 3);
+            euint8 r1 = FHE.and(FHE.asEuint8(FHE.shr(defWords[1], 1)), 3);
+            euint8 r2 = FHE.and(FHE.asEuint8(FHE.shr(defWords[2], 1)), 3);
+            rawClue = FHE.select(
+                FHE.eq(r0, r1),
+                r0,
+                FHE.select(FHE.eq(r0, r2), r0, FHE.select(FHE.eq(r1, r2), r1, FHE.asEuint8(4)))
+            );
+        } else if (clueType == 1) {
+            euint16 defLeadSpd = FHE.asEuint16(FHE.shr(defWords[0], 40));
+            euint16 mySpd = FHE.asEuint16(FHE.shr(myLeadWord, 40));
+            rawClue = FHE.select(FHE.gt(defLeadSpd, mySpd), FHE.asEuint8(1), FHE.asEuint8(0));
+        } else {
+            euint16 totalPower = FHE.add(
+                FHE.add(_statSum(defWords[0]), _statSum(defWords[1])),
+                _statSum(defWords[2])
+            );
+            rawClue = FHE.select(
+                FHE.gt(totalPower, 750),
+                FHE.asEuint8(3),
+                FHE.select(FHE.gt(totalPower, 450), FHE.asEuint8(2), FHE.asEuint8(1))
+            );
+        }
+    }
+
+    /// @dev Base stat + floor(donor stat / 4), capped so lane arithmetic is safe.
+    function _fuseStat(euint16 base, euint16 donor) private returns (euint16) {
+        euint32 sum = FHE.add(FHE.asEuint32(base), FHE.asEuint32(FHE.shr(donor, 2)));
+        return FHE.asEuint16(FHE.min(sum, uint32(MAX_FUSED_STAT)));
+    }
+
+    function _statSum(euint64 packed) private returns (euint16) {
+        euint16 atk = FHE.asEuint16(FHE.shr(packed, 8));
+        euint16 def = FHE.asEuint16(FHE.shr(packed, 24));
+        euint16 spd = FHE.asEuint16(FHE.shr(packed, 40));
+        return FHE.add(FHE.add(atk, def), spd);
+    }
+
+    function _resolveLane(
+        euint64 cardA,
+        euint64 cardB,
+        euint16 jitterA,
+        euint16 jitterB
+    ) private returns (ebool) {
+        euint8 realmA = FHE.and(FHE.asEuint8(FHE.shr(cardA, 1)), 3);
+        euint8 realmB = FHE.and(FHE.asEuint8(FHE.shr(cardB, 1)), 3);
+
+        euint16 atkA = FHE.asEuint16(FHE.shr(cardA, 8));
+        euint16 defA = FHE.asEuint16(FHE.shr(cardA, 24));
+        euint16 spdA = FHE.asEuint16(FHE.shr(cardA, 40));
+
+        euint16 atkB = FHE.asEuint16(FHE.shr(cardB, 8));
+        euint16 defB = FHE.asEuint16(FHE.shr(cardB, 24));
+        euint16 spdB = FHE.asEuint16(FHE.shr(cardB, 40));
+
+        ebool advA = FHE.eq(FHE.and(FHE.add(realmA, 1), 3), realmB);
+        ebool advB = FHE.eq(FHE.and(FHE.add(realmB, 1), 3), realmA);
+
+        euint16 effAtkA = FHE.select(advA, FHE.add(atkA, FHE.shr(atkA, 2)), atkA);
+        euint16 effAtkB = FHE.select(advB, FHE.add(atkB, FHE.shr(atkB, 2)), atkB);
+
+        effAtkA = FHE.select(FHE.gt(spdA, spdB), FHE.add(effAtkA, FHE.shr(atkA, 3)), effAtkA);
+        effAtkB = FHE.select(FHE.gt(spdB, spdA), FHE.add(effAtkB, FHE.shr(atkB, 3)), effAtkB);
+
+        euint16 scoreA = FHE.add(FHE.add(effAtkA, defA), jitterA);
+        euint16 scoreB = FHE.add(FHE.add(effAtkB, defB), jitterB);
+
+        return FHE.gt(scoreA, scoreB);
+    }
+
+    function pack(
+        euint8 arch,
+        euint8 rarity,
+        euint16 atk,
+        euint16 def,
+        euint16 spd,
+        euint8 gen
+    ) public returns (euint64) {
+        euint64 res = FHE.asEuint64(arch);
+        res = FHE.or(res, FHE.shl(FHE.asEuint64(rarity), 3));
+        res = FHE.or(res, FHE.shl(FHE.asEuint64(atk), 8));
+        res = FHE.or(res, FHE.shl(FHE.asEuint64(def), 24));
+        res = FHE.or(res, FHE.shl(FHE.asEuint64(spd), 40));
+        res = FHE.or(res, FHE.shl(FHE.asEuint64(gen), 56));
+        return res;
+    }
+}

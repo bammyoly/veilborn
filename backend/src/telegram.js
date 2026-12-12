@@ -1,0 +1,63 @@
+'use strict';
+const crypto = require('node:crypto');
+const { JsonRpcProvider, Contract, Interface } = require('ethers');
+
+const lobbyMessage = (lobbyId,battleId) => `Your VEILBORN lobby #${lobbyId} was challenged. Fight #${battleId} was created. Its funding and outcome remain unverified until the result proof is confirmed.`;
+
+// One worker only. Requires MongoDB for persistent linking, cursor and queued notifications.
+function createTelegram({ app, auth, mongoose, token, username, webhookSecret, rpcUrl, arena, startBlock }) {
+  if (!token || !/^[A-Za-z0-9_]{5,32}$/.test(username || '') || !webhookSecret || !rpcUrl || !/^0x[a-fA-F0-9]{40}$/.test(arena || '')) throw new Error('Incomplete Telegram configuration');
+  const pendingSchema = new mongoose.Schema({ code: {type:String,unique:true}, address:String, expiresAt:{type:Date,index:{expires:0}} });
+  const linkSchema = new mongoose.Schema({ address:{type:String,unique:true}, chatId:String });
+  const cursorSchema = new mongoose.Schema({ key:{type:String,unique:true}, block:Number });
+  const jobSchema = new mongoose.Schema({ key:{type:String,unique:true}, address:String, text:String, state:{type:String,default:'pending'}, attempts:{type:Number,default:0}, nextAt:{type:Date,default:Date.now} });
+  const Pending = mongoose.model('TelegramPending',pendingSchema), Link = mongoose.model('TelegramLink',linkSchema), Cursor = mongoose.model('TelegramCursor',cursorSchema), Job = mongoose.model('TelegramJob',jobSchema);
+  const provider = new JsonRpcProvider(rpcUrl, 11155111, { staticNetwork:true });
+  const abi = ['event LobbyFightResolved(uint256 indexed lobbyId,uint256 indexed battleId,address indexed challenger,address host,uint8 fightTier,uint32 engagementXpAwarded,bytes32 resultHandle)','event BattleVerified(uint256 indexed battleId,address indexed winner,uint8 resultMask,uint32 victoryBonusXp)','function battles(uint256) view returns (address attacker,address defender,uint40 timestamp,uint8 fightTier,bool isLobbyFight,bool settledOnLeaderboard,uint8 revealedMask,bytes32 encryptedMask)'];
+  const iface=new Interface(abi), contract=new Contract(arena,abi,provider);
+  app.post('/api/telegram/link',auth.authenticate,async(req,res)=>{
+    try { const code=crypto.randomBytes(24).toString('base64url'); await Pending.deleteMany({address:req.walletAddress}); await Pending.create({code,address:req.walletAddress,expiresAt:new Date(Date.now()+10*60*1000)}); res.json({url:`https://t.me/${username}?start=${code}`,expiresIn:600}); }
+    catch { res.status(500).json({error:'Unable to create Telegram link'}); }
+  });
+  app.get('/api/telegram/status',auth.authenticate,async(req,res)=>{ try { res.json({ linked:!!(await Link.exists({address:req.walletAddress})) }); } catch {res.status(500).json({error:'Unable to check Telegram status'});} });
+  app.post('/api/telegram/unlink',auth.authenticate,async(req,res)=>{ try { await Link.deleteOne({address:req.walletAddress}); await Pending.deleteMany({address:req.walletAddress}); res.json({ok:true}); } catch {res.status(500).json({error:'Unable to unlink Telegram'});} });
+  app.post('/api/telegram/webhook',async(req,res)=>{
+    const supplied=Buffer.from(req.get('x-telegram-bot-api-secret-token')||''), expected=Buffer.from(webhookSecret);
+    if (supplied.length!==expected.length || !crypto.timingSafeEqual(supplied,expected)) return res.sendStatus(403);
+    try {
+      const msg=req.body?.message;
+      const code=typeof msg?.text==='string' ? msg.text.match(/^\/start(?:@[A-Za-z0-9_]+)? ([A-Za-z0-9_-]{32})$/)?.[1] : null;
+      if (code && msg.chat?.type==='private' && Number.isSafeInteger(msg.chat?.id)) {
+        const pending=await Pending.findOneAndDelete({code,expiresAt:{$gt:new Date()}}).lean();
+        if (pending) await Link.findOneAndUpdate({address:pending.address},{$set:{chatId:String(msg.chat.id)}},{upsert:true});
+      }
+      res.sendStatus(200);
+    } catch {res.sendStatus(500);}
+  });
+  async function enqueue(log) {
+    const parsed=iface.parseLog(log); let host, text;
+    if(parsed.name==='LobbyFightResolved') {host=parsed.args.host.toLowerCase(); text=lobbyMessage(parsed.args.lobbyId,parsed.args.battleId);}
+    else if(parsed.name==='BattleVerified') {const b=await contract.battles(parsed.args.battleId);if(!b.isLobbyFight)return;host=b.defender.toLowerCase();const won=parsed.args.winner.toLowerCase()===host;text=`Your VEILBORN lobby battle #${parsed.args.battleId} has a verified result: ${won?'VICTORY':'DEFEAT'}.`;}
+    else return;
+    if(!(await Link.exists({address:host})))return;
+    const key=`${log.transactionHash}:${log.index}`;
+    await Job.updateOne({key},{$setOnInsert:{key,address:host,text}},{upsert:true});
+  }
+  async function tick() {
+    const chainId=await provider.send('eth_chainId', []); if(BigInt(chainId)!==11155111n)throw Error('Wrong RPC network');
+    const safe=await provider.getBlockNumber()-6; if(safe<0)return;
+    const cursorKey=`${arena.toLowerCase()}:11155111`;
+    let cursor=await Cursor.findOne({key:cursorKey}).lean();
+    if(!cursor){const initial=startBlock ? Math.max(0,Number(startBlock)-1) : safe; await Cursor.updateOne({key:cursorKey},{$setOnInsert:{key:cursorKey,block:initial}},{upsert:true});cursor=await Cursor.findOne({key:cursorKey}).lean();}
+    let block=cursor.block;
+    while(block<safe){const to=Math.min(block+1000,safe);const logs=await provider.getLogs({address:arena,fromBlock:block+1,toBlock:to,topics:[[iface.getEvent('LobbyFightResolved').topicHash,iface.getEvent('BattleVerified').topicHash]]});for(const log of logs)await enqueue(log);await Cursor.updateOne({key:cursorKey},{$set:{block:to}});block=to;}
+    const jobs=await Job.find({state:'pending',nextAt:{$lte:new Date()}}).sort({nextAt:1}).limit(20).lean();
+    for(const job of jobs){const link=await Link.findOne({address:job.address}).lean();if(!link){await Job.updateOne({_id:job._id},{$set:{state:'cancelled'}});continue;}
+      try {const r=await fetch(`https://api.telegram.org/bot${token}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id:link.chatId,text:job.text})});if(!r.ok)throw Error(`Telegram HTTP ${r.status}`);await Job.updateOne({_id:job._id},{$set:{state:'sent'}});}
+      catch {await Job.updateOne({_id:job._id},{$inc:{attempts:1},$set:{nextAt:new Date(Date.now()+60000)}});}
+    }
+  }
+  let running=false;
+  const timer=setInterval(async()=>{if(running)return;running=true;try{await tick();}catch(err){console.error('[telegram watcher]',err.message);}finally{running=false;}},15000);timer.unref();
+}
+module.exports={createTelegram,lobbyMessage};

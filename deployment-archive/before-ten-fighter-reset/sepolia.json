@@ -1,0 +1,70 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployer": "0x76233C3D6c4D1A715Acad5D83031E686b2a88349",
+  "deployedAt": "2026-11-21T08:30:01.269Z",
+  "contracts": {
+    "VeilShard": {
+      "address": "0xDA889A4681daa978526B9e35Ca9796a46d26064d",
+      "blockNumber": 12180690
+    },
+    "VeilFHECircuit": {
+      "address": "0x4931e695311D1189867B059B662196F74730F2fE",
+      "blockNumber": 12180691
+    },
+    "VeilTournament": {
+      "address": "0xA1C52F946184EC6B63e655fd8a23A88899a0016B",
+      "blockNumber": 12180693
+    },
+    "VeilbornArena": {
+      "address": "0xAe070b561bD6600d0adDA3b73BD41DF94800465E",
+      "blockNumber": 12180692
+    },
+    "VeilPrizeTournament": {
+      "address": "0x01b1a4607413481C8c99064C16D25ae8a4BCe987",
+      "blockNumber": 12188961
+    },
+    "VeilPrizeTournamentV2": {
+      "address": "0xF74015985790C4885F2A022f0a349c9cD6825Bc5",
+      "blockNumber": 12195283
+    },
+    "VeilPrizeTournamentV3": {
+      "address": "0xc140c16F5819D64D68C6C63B01eB36166eCE902A",
+      "blockNumber": 12225090
+    }
+  },
+  "npcGuardians": [
+    {
+      "name": "Kaelen Ashpit Vanguard",
+      "rank": "Initiate",
+      "address": "0x000000000000000000000000000000000000deA1",
+      "archetypeId": 0,
+      "statBias": 0,
+      "initialXp": 120
+    },
+    {
+      "name": "Sub-Abyss Nyx",
+      "rank": "Blade",
+      "address": "0x000000000000000000000000000000000000dEa2",
+      "archetypeId": 2,
+      "statBias": 18,
+      "initialXp": 420
+    },
+    {
+      "name": "Grandmaster Storm Raider",
+      "rank": "Warlord",
+      "address": "0x000000000000000000000000000000000000DEA3",
+      "archetypeId": 4,
+      "statBias": 36,
+      "initialXp": 1050
+    },
+    {
+      "name": "Sovereign Grimjaw",
+      "rank": "Veilmaster",
+      "address": "0x000000000000000000000000000000000000DeA4",
+      "archetypeId": 7,
+      "statBias": 60,
+      "initialXp": 2100
+    }
+  ]
+}

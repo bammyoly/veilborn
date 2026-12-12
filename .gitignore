@@ -1,0 +1,42 @@
+# Documentation: publish only the root README.md. Ignore Markdown at every depth, including uppercase extensions.
+*.[mM][dD]
+!/README.md
+
+# Secrets — examples contain placeholders only; never put credentials in them.
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+keystore/
+keystores/
+
+# Dependencies, build output and generated caches.
+node_modules/
+/contracts/artifacts/
+/contracts/cache/
+/contracts/fhevmTemp/
+/contracts/types/
+/frontend/dist/
+dist/
+coverage/
+coverage.json
+.nyc_output/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# Development-only data may contain user records or Telegram associations.
+/backend/data/
+
+# Local logs, editor/OS files and ad-hoc package archives.
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

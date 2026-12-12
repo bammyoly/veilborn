@@ -1,0 +1,16 @@
+const { buildSync } = require('esbuild');
+const assert = require('node:assert/strict');
+const { outputFiles } = buildSync({ entryPoints: ['src/lib/questSelection.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
+const moduleInstance = { exports: {} };
+new Function('module', 'exports', outputFiles[0].text)(moduleInstance, moduleInstance.exports);
+const { toggleQuestMember, strongestQuestMembers } = moduleInstance.exports;
+let selected = [];
+selected = toggleQuestMember(selected, 1, true);
+selected = toggleQuestMember(selected, 2, true);
+selected = toggleQuestMember(selected, 3, true);
+assert.deepEqual(selected, [1, 2, 3]);
+assert.deepEqual(toggleQuestMember(selected, 4, true), [1, 2, 3], 'full squad is not silently replaced');
+assert.deepEqual(toggleQuestMember(selected, 2, false), [1, 3], 'selected members remain removable if unavailable');
+assert.deepEqual(toggleQuestMember([], 4, false), [], 'unavailable fighter cannot be selected');
+assert.deepEqual(strongestQuestMembers([{id: 1, power: 2}, {id: 2, power: 5}, {id: 3, power: 3}, {id: 4, power: 4}]), [2,4,3]);
+console.log('Quest selection tests passed.');

@@ -1,0 +1,59 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployer": "0x76233C3D6c4D1A715Acad5D83031E686b2a88349",
+  "deployedAt": "2026-12-11T12:57:50.965251+00:00",
+  "fighterEncoding": "ten-v1",
+  "contracts": {
+    "VeilShard": {
+      "address": "0x6C36D056094e91bC7BD9132fA2AE37687D6a0507",
+      "blockNumber": 12315746
+    },
+    "VeilFHECircuit": {
+      "address": "0x15091a145c5D6aE114bB087294D6f89124aa6de8",
+      "blockNumber": 12315747
+    },
+    "VeilbornArena": {
+      "address": "0xdef98221893eA85dD0419a83A7cF3D5150eadf4B",
+      "blockNumber": 12315748
+    },
+    "VeilPrizeTournamentV3": {
+      "address": "0x82D4719873A9867a1040ef79a0b186590BBaD3Cf",
+      "blockNumber": 12315750
+    }
+  },
+  "npcGuardians": [
+    {
+      "address": "0x000000000000000000000000000000000000deA1",
+      "name": "Ronin-9 Vanguard",
+      "rank": "Initiate",
+      "archetypeId": 0,
+      "statBias": 0,
+      "initialXp": 120
+    },
+    {
+      "address": "0x000000000000000000000000000000000000dEa2",
+      "name": "Spark Sentinel",
+      "rank": "Blade",
+      "archetypeId": 3,
+      "statBias": 18,
+      "initialXp": 420
+    },
+    {
+      "address": "0x000000000000000000000000000000000000DEA3",
+      "name": "Ironclad Warlord",
+      "rank": "Warlord",
+      "archetypeId": 8,
+      "statBias": 36,
+      "initialXp": 1050
+    },
+    {
+      "address": "0x000000000000000000000000000000000000DeA4",
+      "name": "Kai Veilmaster",
+      "rank": "Veilmaster",
+      "archetypeId": 9,
+      "statBias": 60,
+      "initialXp": 2100
+    }
+  ]
+}

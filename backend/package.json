@@ -1,0 +1,26 @@
+{
+  "name": "veilborn-backend",
+  "version": "1.0.0",
+  "description": "VEILBORN Confidential Arena \u2014 Express + MongoDB backend (usernames, leaderboard, fight history)",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node test-auth.cjs",
+    "telegram:webhook": "node scripts/set-telegram-webhook.cjs",
+    "db:clear": "node scripts/clear-mongodb.cjs",
+    "test:db-clear": "node scripts/test-clear-mongodb.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "ethers": "^6.17.0",
+    "express": "^4.19.2",
+    "mongodb": "^6.22.0",
+    "mongoose": "^8.5.1"
+  }
+}

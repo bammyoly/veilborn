@@ -1,0 +1,97 @@
+{
+  "chainId": 11155111,
+  "deployer": "0x76233C3D6c4D1A715Acad5D83031E686b2a88349",
+  "oldArena": "0xAe070b561bD6600d0adDA3b73BD41DF94800465E",
+  "oldShard": "0xDA889A4681daa978526B9e35Ca9796a46d26064d",
+  "steps": {
+    "shard": {
+      "status": "confirmed",
+      "address": "0x6C36D056094e91bC7BD9132fA2AE37687D6a0507",
+      "tx": "0x4bb2df00b58e2bfa989f7191d64a007e17a7baf228fe530f7982bbb748328798",
+      "block": 12315746
+    },
+    "circuit": {
+      "status": "confirmed",
+      "address": "0x15091a145c5D6aE114bB087294D6f89124aa6de8",
+      "tx": "0xc0903d27b166854fb1be76fd7594941596d004bf0ff99280addfa695304419b0",
+      "block": 12315747
+    },
+    "arena": {
+      "status": "confirmed",
+      "address": "0xdef98221893eA85dD0419a83A7cF3D5150eadf4B",
+      "tx": "0x760ca7dbc8dd992db79cbc6cee0261d05e9be1ea9fc2f4890103b35f09a3a4e3",
+      "block": 12315748
+    },
+    "link": {
+      "status": "confirmed",
+      "tx": "0xd34fa93e34807767815ae8d23f0c1f31fed8f1212cee8d46e607437fe28bda46",
+      "block": 12315749
+    },
+    "tournamentV3": {
+      "status": "confirmed",
+      "address": "0x82D4719873A9867a1040ef79a0b186590BBaD3Cf",
+      "tx": "0x4873b09d4eeb486c123c85437f304d033cfa57351e657cf45fc19230504e15e9",
+      "block": 12315750
+    },
+    "champion0": {
+      "status": "confirmed",
+      "tx": "0x2d1d1cbb043a6f7224db43f32ebeef4ac24545efbfea4f1367875d17600f6f4f",
+      "block": 12315752
+    },
+    "champion1": {
+      "status": "confirmed",
+      "tx": "0x26fc4a9cad1b35564f5f3bcda68a8f826051d43961053196cfc1c0346e6f5239",
+      "block": 12315753
+    },
+    "champion2": {
+      "status": "confirmed",
+      "tx": "0xee4612003abc6c8bdbfcfd817eae9879f6d030d973b657308a9e329eb9822579",
+      "block": 12315754
+    },
+    "champion3": {
+      "status": "confirmed",
+      "tx": "0xf1d40afab39fa1cd3ee90bc71c2f596380a8bfe8340f2d58422e92c86ed0b708",
+      "block": 12315755
+    }
+  },
+  "status": "activated-in-workspace",
+  "fighterEncoding": "ten-v1",
+  "arena": "0xdef98221893eA85dD0419a83A7cF3D5150eadf4B",
+  "shard": "0x6C36D056094e91bC7BD9132fA2AE37687D6a0507",
+  "circuit": "0x15091a145c5D6aE114bB087294D6f89124aa6de8",
+  "tournamentV3": "0x82D4719873A9867a1040ef79a0b186590BBaD3Cf",
+  "guardians": [
+    {
+      "address": "0x000000000000000000000000000000000000deA1",
+      "name": "Ronin-9 Vanguard",
+      "rank": "Initiate",
+      "archetypeId": 0,
+      "statBias": 0,
+      "initialXp": 120
+    },
+    {
+      "address": "0x000000000000000000000000000000000000dEa2",
+      "name": "Spark Sentinel",
+      "rank": "Blade",
+      "archetypeId": 3,
+      "statBias": 18,
+      "initialXp": 420
+    },
+    {
+      "address": "0x000000000000000000000000000000000000DEA3",
+      "name": "Ironclad Warlord",
+      "rank": "Warlord",
+      "archetypeId": 8,
+      "statBias": 36,
+      "initialXp": 1050
+    },
+    {
+      "address": "0x000000000000000000000000000000000000DeA4",
+      "name": "Kai Veilmaster",
+      "rank": "Veilmaster",
+      "archetypeId": 9,
+      "statBias": 60,
+      "initialXp": 2100
+    }
+  ]
+}

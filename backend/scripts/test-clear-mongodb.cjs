@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const {parseArgs} = require('./clear-mongodb.cjs');
+const uri = 'mongodb+srv://example:password@cluster.example.com/veilborn';
+assert.equal(parseArgs(['--db','veilborn'],uri).execute,undefined);
+assert.throws(()=>parseArgs(['--db','admin'],uri));
+assert.throws(()=>parseArgs(['--db','veilborn','--execute'],uri));
+assert.throws(()=>parseArgs(['--db','veilborn','--execute','--confirm-db','other','--confirm-host','cluster.example.com','--confirm-wipe','DELETE_ALL_DOCUMENTS'],uri));
+assert.throws(()=>parseArgs(['--db','veilborn','--execute','--confirm-db','veilborn','--confirm-host','wrong','--confirm-wipe','DELETE_ALL_DOCUMENTS'],uri));
+assert.equal(parseArgs(['--db','veilborn','--execute','--confirm-db','veilborn','--confirm-host','cluster.example.com','--confirm-wipe','DELETE_ALL_DOCUMENTS'],uri).execute,true);
+console.log('MongoDB reset argument safeguards passed; no database contacted.');

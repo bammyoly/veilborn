@@ -1,0 +1,50 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "deployer": "0x76233C3D6c4D1A715Acad5D83031E686b2a88349",
+  "deployedAt": "2026-11-19T07:58:38.404Z",
+  "contracts": {
+    "VeilShard": {
+      "address": "0x7917e2Ee3050b93cEf98Ef9bcD1f2dA9792aCEC2",
+      "blockNumber": 12167114
+    },
+    "VeilbornArena": {
+      "address": "0x2CD79F86D331B53b2De18095faD7CFe11109Fb47",
+      "blockNumber": 12167116
+    }
+  },
+  "npcGuardians": [
+    {
+      "name": "Kaelen Ashpit Vanguard",
+      "rank": "Initiate",
+      "address": "0x000000000000000000000000000000000000deA1",
+      "archetypeId": 0,
+      "statBias": 0,
+      "initialXp": 120
+    },
+    {
+      "name": "Sub-Abyss Nyx",
+      "rank": "Blade",
+      "address": "0x000000000000000000000000000000000000dEa2",
+      "archetypeId": 2,
+      "statBias": 18,
+      "initialXp": 420
+    },
+    {
+      "name": "Grandmaster Storm Raider",
+      "rank": "Warlord",
+      "address": "0x000000000000000000000000000000000000DEA3",
+      "archetypeId": 4,
+      "statBias": 36,
+      "initialXp": 1050
+    },
+    {
+      "name": "Sovereign Grimjaw",
+      "rank": "Veilmaster",
+      "address": "0x000000000000000000000000000000000000DeA4",
+      "archetypeId": 7,
+      "statBias": 60,
+      "initialXp": 2100
+    }
+  ]
+}

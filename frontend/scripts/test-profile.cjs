@@ -1,0 +1,10 @@
+const { buildSync } = require('esbuild');
+const assert = require('node:assert/strict');
+const artifact = require('../src/contracts/VeilbornArena.json');
+const outputs = artifact.abi.find(item => item.name === 'profiles').outputs.map(item => item.name);
+assert.deepEqual(outputs, ['handle', 'xp', 'wins', 'losses', 'successfulDefenses', 'hasDefenseSquad', 'isNpcGuardian']);
+const { outputFiles } = buildSync({entryPoints:['src/lib/profile.ts'],bundle:true,platform:'node',format:'cjs',write:false});
+const mod={exports:{}};new Function('module','exports',outputFiles[0].text)(mod,mod.exports);
+const profile=mod.exports.parseOnchainProfile(['Test',1800,4,2,1,true,false]);
+assert.equal(profile.xp,1800);assert.equal(profile.wins,4);assert.equal(profile.losses,2);assert.equal(profile.successfulDefenses,1);
+console.log('Leaderboard profile field ordering matches the on-chain ABI.');

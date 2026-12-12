@@ -1,0 +1,521 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: "Rajdhani", system-ui, -apple-system, sans-serif;
+    background-color: #060508;
+    background-image:
+      radial-gradient(ellipse 85% 45% at 50% -10%, rgba(220, 38, 38, 0.18), transparent),
+      radial-gradient(ellipse 60% 40% at 85% 95%, rgba(217, 119, 6, 0.12), transparent);
+    min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  .font-veil {
+    font-family: "Cinzel", Georgia, serif;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #09070c;
+}
+::-webkit-scrollbar-thumb {
+  background: #3b1818;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #7f1d1d;
+}
+
+/* ============================================================================
+   SLIDE-OUT SIDEBAR & MENU TRANSITIONS
+============================================================================ */
+@keyframes slideOutMenu {
+  0% {
+    opacity: 0;
+    transform: translateX(-32px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes sidebarPillSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-out-menu {
+  animation: slideOutMenu 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sidebar-pill {
+  animation: sidebarPillSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ============================================================================
+   CARD HIERARCHY FRAMES: BRONZE -> SILVER -> GOLD -> DIAMOND
+============================================================================ */
+@keyframes shimmerSweep {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes diamondPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 28px -3px rgba(56, 189, 248, 0.65),
+      0 0 48px -8px rgba(192, 132, 252, 0.55),
+      inset 0 0 18px rgba(186, 230, 253, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 38px 2px rgba(103, 232, 249, 0.85),
+      0 0 64px -4px rgba(232, 121, 249, 0.7),
+      inset 0 0 26px rgba(255, 255, 255, 0.5);
+  }
+}
+
+/* 1. COMMON -> BRONZE FRAME */
+.card-tier-bronze {
+  background: linear-gradient(
+    145deg,
+    #5c3415 0%,
+    #cd7f32 25%,
+    #784218 50%,
+    #e5a967 75%,
+    #4a280e 100%
+  );
+  box-shadow:
+    0 10px 26px -6px rgba(180, 105, 40, 0.42),
+    inset 0 1px 1px rgba(255, 214, 170, 0.45);
+}
+
+/* 2. RARE -> SILVER FRAME */
+.card-tier-silver {
+  background: linear-gradient(
+    145deg,
+    #475569 0%,
+    #e2e8f0 24%,
+    #94a3b8 48%,
+    #f8fafc 74%,
+    #334155 100%
+  );
+  box-shadow:
+    0 10px 30px -5px rgba(148, 163, 184, 0.55),
+    0 0 18px -4px rgba(226, 232, 240, 0.4),
+    inset 0 1px 2px rgba(255, 255, 255, 0.75);
+}
+
+/* 3. EPIC -> GOLD FRAME */
+.card-tier-gold {
+  background: linear-gradient(
+    135deg,
+    #78350f 0%,
+    #fbbf24 22%,
+    #d97706 46%,
+    #fef08a 72%,
+    #b45309 100%
+  );
+  background-size: 200% 200%;
+  animation: shimmerSweep 6s linear infinite;
+  box-shadow:
+    0 12px 34px -4px rgba(245, 158, 11, 0.65),
+    0 0 22px -2px rgba(251, 191, 36, 0.5),
+    inset 0 1px 2px rgba(254, 240, 138, 0.85);
+}
+
+/* 4. LEGENDARY -> DIAMOND FRAME */
+.card-tier-diamond {
+  background: linear-gradient(
+    125deg,
+    #0284c7 0%,
+    #67e8f9 18%,
+    #ffffff 36%,
+    #c084fc 54%,
+    #a5f3fc 74%,
+    #ffffff 90%,
+    #0ea5e9 100%
+  );
+  background-size: 240% 240%;
+  animation:
+    shimmerSweep 3.8s linear infinite,
+    diamondPulse 3.2s ease-in-out infinite;
+}
+
+/* ============================================================================
+   SUMMON PORTAL, VS CLASH, SKULL SIGIL & RADAR SCOUT VISUAL FX
+============================================================================ */
+@keyframes portalRotate {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes summonCardBurst {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.86) rotateX(14deg);
+    filter: brightness(2.2) blur(4px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.03) rotateX(0deg);
+    filter: brightness(1.25) blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(0deg);
+    filter: brightness(1) blur(0px);
+  }
+}
+
+@keyframes vsPulse {
+  0%,
+  100% {
+    transform: scale(1) rotate(-3deg);
+    box-shadow:
+      0 0 30px rgba(220, 38, 38, 0.8),
+      0 0 60px rgba(245, 158, 11, 0.45);
+  }
+  50% {
+    transform: scale(1.09) rotate(3deg);
+    box-shadow:
+      0 0 48px rgba(239, 68, 68, 0.95),
+      0 0 85px rgba(251, 191, 36, 0.75);
+  }
+}
+
+@keyframes sigilFloat {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.05);
+  }
+}
+
+@keyframes radarSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes clashImpactShake {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.03) translateX(-4px);
+    opacity: 1;
+  }
+  65% {
+    transform: scale(0.99) translateX(4px);
+  }
+  100% {
+    transform: scale(1) translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-portal-spin {
+  animation: portalRotate 18s linear infinite;
+}
+
+.animate-summon-burst {
+  animation: summonCardBurst 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-vs-pulse {
+  animation: vsPulse 2.2s ease-in-out infinite;
+}
+
+.animate-sigil-float {
+  animation: sigilFloat 2.8s ease-in-out infinite;
+}
+
+.animate-radar-spin {
+  animation: radarSpin 3.4s linear infinite;
+}
+
+.animate-clash-impact {
+  animation: clashImpactShake 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.veil-btn-glow {
+  box-shadow:
+    0 0 35px -4px rgba(220, 38, 38, 0.75),
+    0 0 14px -2px rgba(251, 191, 36, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* ============================================================================
+   INTERACTIVE CLASH ARENA FX: DAMAGE NUMBERS, SCREEN SHAKE, TIMING BAR
+============================================================================ */
+@keyframes damageFloatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.7) rotate(-4deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.18) rotate(2deg);
+  }
+  45% {
+    transform: translateY(-18px) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-52px) scale(0.92);
+  }
+}
+
+@keyframes arenaScreenShake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  15% {
+    transform: translate(-7px, 3px) rotate(-0.4deg);
+  }
+  30% {
+    transform: translate(6px, -4px) rotate(0.4deg);
+  }
+  45% {
+    transform: translate(-5px, -2px);
+  }
+  60% {
+    transform: translate(4px, 3px);
+  }
+  75% {
+    transform: translate(-2px, 1px);
+  }
+}
+
+@keyframes fighterLungeRight {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+  35% {
+    transform: translateX(26px) scale(1.06);
+  }
+  60% {
+    transform: translateX(10px) scale(1.02);
+  }
+}
+
+@keyframes fighterLungeLeft {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+  35% {
+    transform: translateX(-26px) scale(1.06);
+  }
+  60% {
+    transform: translateX(-10px) scale(1.02);
+  }
+}
+
+@keyframes sigilHitFlash {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  30% {
+    filter: brightness(2.4) saturate(0.4);
+  }
+  60% {
+    filter: brightness(1.6);
+  }
+}
+
+@keyframes timingMarkerPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(251, 191, 36, 1);
+  }
+}
+
+@keyframes verdictReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-6deg);
+    filter: brightness(3) blur(6px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.12) rotate(2deg);
+    filter: brightness(1.4) blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+@keyframes particleBurst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--px, 0), var(--py, -40px)) scale(0.2);
+  }
+}
+
+.animate-damage-float {
+  animation: damageFloatUp 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-arena-shake {
+  animation: arenaScreenShake 0.45s ease-in-out;
+}
+
+.animate-lunge-right {
+  animation: fighterLungeRight 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-lunge-left {
+  animation: fighterLungeLeft 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-sigil-hit {
+  animation: sigilHitFlash 0.5s ease-in-out;
+}
+
+.animate-timing-marker {
+  animation: timingMarkerPulse 0.8s ease-in-out infinite;
+}
+
+.animate-verdict-reveal {
+  animation: verdictReveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-particle {
+  animation: particleBurst 0.7s ease-out forwards;
+}
+
+/* Quick reveal only when a summoned card is manually unmasked. */
+@keyframes summon-card-flip { from { transform: perspective(1000px) rotateY(-85deg); opacity: .35; } to { transform: perspective(1000px) rotateY(0); opacity: 1; } }
+.summon-card-reveal { animation: summon-card-flip 280ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .summon-card-reveal { animation: none; } }
+
+/* Extended collectible plinth: the metallic finish and glow track rarity. */
+.fighter-card-frame { padding-bottom: 16px !important; }
+.fighter-card-portrait { filter: brightness(1.04) saturate(1.04); }
+.fighter-card-frame.card-tier-bronze { box-shadow: 0 12px 24px -5px rgba(205,127,50,.52), 0 18px 32px -14px rgba(245,158,52,.65), inset 0 1px 1px rgba(255,214,170,.5); }
+.fighter-card-frame.card-tier-silver { box-shadow: 0 12px 24px -5px rgba(203,213,225,.6), 0 18px 32px -14px rgba(226,232,240,.7), inset 0 1px 2px rgba(255,255,255,.75); }
+.fighter-card-frame.card-tier-gold { box-shadow: 0 12px 24px -5px rgba(245,158,11,.7), 0 18px 32px -12px rgba(251,191,36,.75), inset 0 1px 2px rgba(254,240,138,.85); }
+.fighter-card-frame.card-tier-diamond { box-shadow: 0 12px 28px -5px rgba(103,232,249,.65), 0 18px 35px -12px rgba(192,132,252,.7), inset 0 1px 2px rgba(255,255,255,.9); }
+
+@keyframes fight-replay-strike { 0% { transform: scale(.7) rotate(-12deg); opacity: 0; filter: brightness(2); } 65% { transform: scale(1.18) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0); filter: brightness(1); } }
+.fight-replay-strike { animation: fight-replay-strike 420ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .fight-replay-strike { animation: none; } }
+
+/* Realm entrances use animated still artwork: short, skippable, and motion-aware. */
+.fight-realm-scene { background: linear-gradient(180deg,rgba(8,4,8,.75),rgba(8,4,8,.82)), url('/art/fight-realm.jpg') center/cover; }
+.realm-entrance-art { background-size:cover; background-position:center; animation:realm-art-enter 1.9s ease-out both; }
+.realm-entrance-ring { animation:realm-ring-enter 1.9s ease-out both; }
+@keyframes realm-art-enter { from {transform:scale(1.16);filter:blur(7px) brightness(.55)} to {transform:scale(1);filter:blur(0) brightness(1)} }
+@keyframes realm-ring-enter { 0% {transform:scale(.25) rotate(-20deg);opacity:0} 40% {opacity:.9} 100% {transform:scale(2.3) rotate(25deg);opacity:0} }
+@keyframes veil-button-press { 0%,100% {transform:translateX(0) scale(.98)} 25% {transform:translateX(-2px) scale(.98)} 75% {transform:translateX(2px) scale(.98)} }
+button:not(:disabled):active { animation:veil-button-press 160ms ease-out; }
+@media (prefers-reduced-motion:reduce) {
+  .realm-entrance-art,.realm-entrance-ring,button:not(:disabled):active { animation:none !important; }
+  .realm-entrance-ring { display:none; }
+}
+
+.summon-stage { background: linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,.4),rgba(0,0,0,.88)),url('/art/summon-realm.jpg') center/cover; }
+
+/* Subtle atmospheric motion, disabled for visitors requesting reduced motion. */
+.landing-hero-art { animation: veil-hero-drift 28s ease-in-out infinite alternate; }
+.landing-embers { background: radial-gradient(circle at 20% 75%,rgba(251,146,60,.18) 0 1px,transparent 3px),radial-gradient(circle at 70% 45%,rgba(251,191,36,.18) 0 1px,transparent 3px),radial-gradient(circle at 44% 82%,rgba(220,38,38,.12),transparent 32%); background-size: 190px 230px,260px 310px,100% 100%; animation:veil-embers 24s linear infinite; }
+@keyframes veil-hero-drift { from {transform:scale(1.05)} to {transform:scale(1.13) translateY(-1%)} }
+@keyframes veil-embers { from {background-position:0 0,0 0,0 0} to {background-position:18px -230px,-30px -310px,0 0} }
+@media (prefers-reduced-motion:reduce) { .landing-hero-art,.landing-embers { animation:none !important; } }
+
+/* Landing ritual: a connected progression, never essential to operate. */
+.ritual-layout { display:grid; gap:1.5rem; }
+.ritual-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; list-style:none; padding:0; margin:0; }
+.ritual-step { position:relative; }
+.ritual-step-button { display:flex; align-items:center; gap:.8rem; width:100%; height:100%; min-height:5.5rem; padding:.8rem; text-align:left; border:1px solid #29211f; border-radius:.8rem; background:#0c080a; transition:border-color .3s,background .3s; }
+.ritual-step-button:hover, .ritual-step.is-active .ritual-step-button { border-color:rgba(251,191,36,.65); background:#21110e; }
+.ritual-step-node { position:relative; z-index:1; display:grid; place-items:center; flex:none; width:2.75rem; height:2.75rem; border-radius:50%; color:#a8a29e; border:1px solid #57413a; background:#100b0d; transition:color .3s,border-color .3s,box-shadow .3s; }
+.ritual-step.is-active .ritual-step-node, .ritual-step.is-complete .ritual-step-node { color:#fcd34d; border-color:#d97706; }
+.ritual-step.is-active .ritual-step-node { box-shadow:0 0 22px rgba(245,158,11,.24); }
+.ritual-progress-track { height:3px; background:#362420; overflow:hidden; border-radius:999px; }
+.ritual-progress-fill { display:block; height:100%; width:0; background:linear-gradient(90deg,#991b1b,#fbbf24); }
+.ritual-progress-fill.is-playing { animation:ritual-fill 8s linear forwards; }
+.ritual-detail-content { animation:ritual-enter .45s ease-out both; }
+@keyframes ritual-fill { from { width:0 } to { width:100% } }
+@keyframes ritual-enter { from { opacity:0; transform:translateY(6px) } to { opacity:1; transform:translateY(0) } }
+@media (min-width:1024px) {
+  .ritual-layout { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; gap:2rem; }
+  .ritual-steps { grid-template-columns:1fr; gap:.55rem; }
+  .ritual-step:not(:last-child)::after { content:''; position:absolute; left:2.17rem; top:4rem; height:2rem; width:1px; background:#7c451c; z-index:2; pointer-events:none; }
+  .ritual-step-button { min-height:4.4rem; }
+  .ritual-detail { display:flex; flex-direction:column; justify-content:center; }
+}
+/* The orbit is a decorative illustration, not a representation of actual decryption. */
+.sealed-orbit { position:relative; display:grid; place-items:center; width:min(100%, 340px); aspect-ratio:1; isolation:isolate; }
+.sealed-orbit::before { content:''; position:absolute; inset:8%; z-index:-1; border-radius:50%; background:radial-gradient(circle,rgba(217,119,6,.20),rgba(146,64,14,.05) 45%,transparent 70%); filter:blur(6px); }
+.sealed-orbit-ring { position:absolute; border:1px solid rgba(217,158,57,.22); border-radius:50%; animation:sealed-spin 22s linear infinite; }
+.sealed-orbit-ring.ring-outer { inset:3%; }
+.sealed-orbit-ring.ring-middle { inset:13%; border-style:dashed; opacity:.7; animation-duration:29s; animation-direction:reverse; }
+.sealed-orbit-ring.ring-inner { inset:24%; border-color:rgba(251,191,36,.32); animation-duration:17s; }
+.orbit-dot { position:absolute; left:49%; top:-4px; width:8px; height:8px; border-radius:50%; background:#fcd34d; box-shadow:0 0 14px #f59e0b; }
+.ring-middle .orbit-dot { width:5px; height:5px; opacity:.8; }
+.sealed-emblem { display:grid; place-items:center; width:34%; aspect-ratio:1; padding:7px; border:1px solid #fcd34d; border-radius:28%; background:linear-gradient(145deg,#fde68a,#eaa316 56%,#a34f0c); box-shadow:0 0 38px rgba(245,158,11,.25); animation:sealed-float 4.5s ease-in-out infinite; }
+.sealed-emblem-inner { display:grid; place-items:center; width:100%; height:100%; border-radius:24%; background:linear-gradient(140deg,#171318,#08070b); color:#fcd34d; }
+.sealed-code { position:absolute; color:rgba(251,191,36,.6); border:1px solid rgba(217,119,6,.25); background:#100b0b; border-radius:5px; padding:.2rem .35rem; font:700 10px/1 monospace; letter-spacing:.04em; }
+.code-left { top:26%; left:2%; }.code-right { top:21%; right:3%; }.code-bottom { bottom:21%; right:5%; }
+@keyframes sealed-spin { to { transform:rotate(360deg) } }
+@keyframes sealed-float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+@media (prefers-reduced-motion:reduce) {
+  .ritual-detail-content,.ritual-progress-fill.is-playing,.sealed-orbit-ring,.sealed-emblem { animation:none !important; }
+  .ritual-step-button,.ritual-step-node { transition:none; }
+}
+.combatant-story summary::-webkit-details-marker { display:none; }
+.combatant-story .story-open { display:none; }
+.combatant-story[open] .story-closed { display:none; }
+.combatant-story[open] .story-open { display:inline; }
+.combatant-story[open] .combatant-story-toggle svg { transform:rotate(90deg); }
+.combatant-story-toggle svg { transition:transform .2s; }
+@media (prefers-reduced-motion:reduce) { .combatant-story-toggle svg { transition:none; } }

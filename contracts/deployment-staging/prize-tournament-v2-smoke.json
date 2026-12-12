@@ -1,0 +1,45 @@
+{
+  "contract": "0xF74015985790C4885F2A022f0a349c9cD6825Bc5",
+  "account": "0x76233C3D6c4D1A715Acad5D83031E686b2a88349",
+  "steps": [
+    {
+      "functionName": "setOperator",
+      "hash": "0x1f40884c77e61baba7561b464ee49e9acd585929529fba4d5de898267f433c78",
+      "status": "success",
+      "block": "12195299"
+    },
+    {
+      "functionName": "startTournament",
+      "hash": "0xd37e75c874f14e0ea59f60d5ee32e7bb110537b0d9266434b0932470b477a6f7",
+      "status": "success",
+      "block": "12195300"
+    },
+    {
+      "functionName": "settleFunding",
+      "hash": "0xa6eebea78b839491f2cd38389fcb5d93f7d08eeb6a7c339751afae280c958db2",
+      "status": "success",
+      "block": "12195301"
+    },
+    {
+      "functionName": "cancelExpired",
+      "hash": "0x2e427528ed0a64c98b7f7e3e88b140f1d515eaae695ab2eff188689bdb2e0b96",
+      "status": "success",
+      "block": "12195315"
+    },
+    {
+      "functionName": "startRelease",
+      "hash": "0x35b77ad381abba3c61f16a79c1c678e0aeb108f0414f74dc06409f4b82758938",
+      "status": "success",
+      "block": "12195316"
+    },
+    {
+      "functionName": "settleRelease",
+      "hash": "0xbf1cc38b0f3bf4aba0fd3d37004eac308bfe5639b0c60eeac3974f0b21ec9bba",
+      "status": "success",
+      "block": "12195317"
+    }
+  ],
+  "id": "1",
+  "deadline": "1795432248",
+  "result": "refunded and proof-verified"
+}
