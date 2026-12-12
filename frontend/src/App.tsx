@@ -1,6 +1,7 @@
 import { PrizeTournamentsV3 } from "./components/PrizeTournamentsV3";
 import { HeroScene } from "./components/HeroScene";
 import { LandingExperience } from "./components/LandingExperience";
+import { DesktopExperienceNotice } from "./components/DesktopExperienceNotice";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useWalletClient } from "wagmi";
@@ -19,11 +20,9 @@ import {
   XCircle,
   Loader2,
   RefreshCw,
-  KeyRound,
   AlertCircle,
   ExternalLink,
   Skull,
-  LogOut,
   ShoppingBag,
   Award,
   Wand2,
@@ -61,8 +60,6 @@ import {
 import {
   sepoliaPublicClient,
   buildZamaSDK,
-  connectPrivateKeyWallet,
-  createFreshBurnerKey,
   isEncryptedValueZero,
 } from "./lib/zama";
 import {decryptWithAclRetry, revealFighterWord} from "./lib/decryption";
@@ -339,13 +336,6 @@ export function App() {
   const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount();
   const { data: wagmiWalletClient } = useWalletClient();
 
-  // Optional Burner Key Override (for embedded iframe testing without browser wallet extension)
-  const [burnerSession, setBurnerSession] = useState<{
-    walletClient: WalletClient;
-    address: Address;
-  } | null>(null);
-  const [burnerModalOpen, setBurnerModalOpen] = useState(false);
-  const [privateKeyInput, setPrivateKeyInput] = useState("");
   const [previewArchetype, setPreviewArchetype] = useState<FighterArchetype | null>(null);
   const previewDialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -366,10 +356,8 @@ export function App() {
     return () => { document.removeEventListener("keydown", onKey); previous?.focus(); };
   }, [previewArchetype]);
 
-  const activeAccount: Address | null =
-    burnerSession?.address ?? (wagmiConnected && wagmiAddress ? wagmiAddress : null);
-  const activeWalletClient: WalletClient | null =
-    burnerSession?.walletClient ?? wagmiWalletClient ?? null;
+  const activeAccount: Address | null = wagmiConnected && wagmiAddress ? wagmiAddress : null;
+  const activeWalletClient: WalletClient | null = wagmiWalletClient ?? null;
   const savedSquads = useSavedSquads(activeAccount, arenaAddr, activeWalletClient);
 
   // Navigation & Modals — BARRACKS ("roster") IS FIRST / DEFAULT MENU!
@@ -559,15 +547,13 @@ export function App() {
   // Sync Zama SDK whenever activeWalletClient changes
   useEffect(() => {
     if (activeWalletClient) {
-      const eth = !burnerSession
-        ? (window as unknown as { ethereum?: Parameters<typeof buildZamaSDK>[1] }).ethereum
-        : undefined;
+      const eth = (window as unknown as { ethereum?: Parameters<typeof buildZamaSDK>[1] }).ethereum;
       setZamaSdk(buildZamaSDK(activeWalletClient, eth));
     } else {
       setZamaSdk(buildZamaSDK());
       setVeilSightUnlocked(false);
     }
-  }, [activeWalletClient, burnerSession]);
+  }, [activeWalletClient]);
 
   // -------------------------------------------------------------------------
   // Live Sepolia Arena, XP Leaderboard & Veil Fight Lobby Pollers
@@ -1214,21 +1200,6 @@ export function App() {
   // -------------------------------------------------------------------------
   // Onchain Actions (Shard Sanctum Shop, Faucet, Summon, Forge, Lobby, Raid)
   // -------------------------------------------------------------------------
-
-  const handleConnectBurnerKey = () => {
-    try {
-      const { walletClient, address } = connectPrivateKeyWallet(privateKeyInput);
-      setBurnerSession({ walletClient, address });
-      setBurnerModalOpen(false);
-      navigate("roster");
-      showToast(
-        "success",
-        `Entered Veilborn Barracks as ${address.slice(0, 6)}…${address.slice(-4)}`,
-      );
-    } catch (err: unknown) {
-      showToast("error", (err as Error).message || "Invalid private key");
-    }
-  };
 
   const handleBuyShards = async (ethAmountStr: string) => {
     if (!activeWalletClient || !activeAccount) return;
@@ -2193,7 +2164,7 @@ export function App() {
             </h1>
 
             <p className="font-veil text-lg sm:text-2xl font-bold text-stone-100 mt-2 tracking-widest uppercase">
-              Born in the shadow. Forged in cipher.
+              Born in shadow. Forged in cipher.
             </p>
 
             <p className="text-sm sm:text-base text-stone-300 max-w-xl mt-4 leading-relaxed">
@@ -2212,12 +2183,7 @@ export function App() {
                 LOGIN TO FIGHT
               </button>
 
-              <button
-                onClick={() => setBurnerModalOpen(true)}
-                className="text-xs font-bold uppercase tracking-widest text-stone-400 hover:text-amber-300 underline underline-offset-4 transition"
-              >
-                Playing inside embedded preview? Enter Sepolia Burner Key
-              </button>
+
             </div>
 
 
@@ -2283,52 +2249,7 @@ export function App() {
           </div>
         )}
 
-        {/* Burner Key Modal for Embedded Preview */}
-        {burnerModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-            <div className="w-full max-w-md rounded-2xl bg-[#0c0912] border border-red-800/60 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-veil text-lg font-black text-white flex items-center gap-2">
-                  <KeyRound className="w-5 h-5 text-amber-400" />
-                  Sepolia Burner Key Login
-                </h3>
-                <button
-                  onClick={() => setBurnerModalOpen(false)}
-                  className="text-stone-400 hover:text-white text-sm"
-                >
-                  ✕
-                </button>
-              </div>
-              <p className="text-xs text-stone-400 leading-relaxed">
-                For instant testing inside an embedded preview without a browser extension, paste a
-                funded Sepolia private key or generate a fresh burner key.
-              </p>
-              <input
-                type="password"
-                value={privateKeyInput}
-                onChange={(e) => setPrivateKeyInput(e.target.value)}
-                placeholder="0x..."
-                className="w-full rounded-xl bg-black border border-stone-700 px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-amber-400"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPrivateKeyInput(createFreshBurnerKey())}
-                  className="px-3 py-2 rounded-lg bg-stone-900 border border-stone-700 text-xs text-amber-300 font-bold hover:border-amber-400"
-                >
-                  Generate Random Key
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConnectBurnerKey}
-                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-red-600 to-amber-600 text-white text-xs font-black uppercase tracking-wider"
-                >
-                  Enter Barracks
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+
       </div>
     );
   }
@@ -2392,7 +2313,7 @@ export function App() {
 
           {/* Mobile wallet stays at the right of the brand, independent of the action row. */}
           <div className="lg:hidden shrink-0">
-            {burnerSession ? <div className="flex items-center gap-1 rounded-xl bg-stone-900 border border-stone-700 px-2 py-2 text-xs"><span className="font-mono text-amber-300">{burnerSession.address.slice(0, 5)}…{burnerSession.address.slice(-3)}</span><button onClick={() => setBurnerSession(null)} aria-label="Disconnect wallet" className="text-stone-400 pl-1"><LogOut className="w-4 h-4" /></button></div> : <ConnectButton showBalance={false} chainStatus="icon" accountStatus="avatar" />}
+            <ConnectButton showBalance={false} chainStatus="icon" accountStatus="avatar" />
           </div>
           {/* Right HUD: Confidential Shards, Shop Button, Unmask & RainbowKit */}
           <div className="w-full lg:w-auto flex items-center gap-1.5 sm:gap-2 overflow-x-auto lg:overflow-visible pb-0.5 lg:pb-0">
@@ -2445,27 +2366,13 @@ export function App() {
               <span className="hidden sm:inline">Chain View</span>
             </button>
 
-            {/* RainbowKit Account Button OR Burner Disconnect */}
-            <div className="hidden lg:block shrink-0">{burnerSession ? (
-              <div className="flex items-center gap-1.5 rounded-xl bg-stone-900 border border-stone-700 px-3 py-1.5 text-xs">
-                <span className="font-mono text-amber-300">
-                  {burnerSession.address.slice(0, 6)}…{burnerSession.address.slice(-4)} (
-                  {ethBalance} ETH)
-                </span>
-                <button
-                  onClick={() => setBurnerSession(null)}
-                  title="Disconnect Burner"
-                  className="text-stone-400 hover:text-red-400 pl-1"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : (
-              <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
-            )}</div>
+            {/* RainbowKit account control */}
+            <div className="hidden lg:block shrink-0"><ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" /></div>
           </div>
         </div>
       </header>
+
+      <DesktopExperienceNotice />
 
       {/* Main Body with Left Sidebar Navigation + Slide-Out Main Viewport */}
       <div className="flex-1 max-w-[1600px] w-full mx-auto flex relative">
