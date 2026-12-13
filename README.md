@@ -1,15 +1,15 @@
-# VEILBORN — a confidential battle arena
+# VEILBORN — a confidential arena battler
 
 VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**. Players summon encrypted fighters, build squads, fight three-lane battles, complete quests, fuse matching fighters and host four- or eight-player tournaments with confidential cSHARD prizes. Smart contracts operate on encrypted fighter data; the player can request authorized decryption of their own fighters.
 
 > **Testnet prototype, not production financial software.** Contracts, privacy and economics have not been independently audited. Wallet addresses and other metadata remain public; hidden opponent details in the interface are not on-chain anonymity. Dependency audit findings, including a critical MongoDB driver advisory, require remediation and compatibility testing; a package advisory alone does not establish exploitation.
 
-**App:** `https://veilborn-ten.vercel.app/` (testnet). The domain has been flagged by Zerion/Blockaid; do not bypass a wallet warning. The reason and any classification review remain unresolved.  
+**App:** `https://veilborn-ten.vercel.app/` (testnet). The domain has been flagged by Zerion/Blockaid; do not bypass a wallet warning. The reason and any classification review remain unresolved. The local workspace may contain changes not yet deployed.  
 **Demo video:** Not yet supplied. The in-game transition clips are not a submission demo.  
 **Network:** Ethereum Sepolia (`11155111`). Players need Sepolia ETH for gas.  
 **In-app guides:** `/guide`, `/combatants` and `/protocol`, linked from the landing page.
 
-## Quick tour
+## Judge's quick tour
 
 1. Open the landing page and visit **How to Play**, **The Combatants** and **The Protocol**. These can be viewed before connecting a wallet.
 2. Connect a Sepolia wallet with test ETH. In the **Shard Sanctum**, claim the 500 cSHARD test faucet once per wallet; unmask the balance.
@@ -36,6 +36,8 @@ VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**.
 **Starter faucet:** The deployed cSHARD contract permits one 500 cSHARD starter claim per wallet address for this deployment. This does not prevent one person from using multiple wallets, and it does not affect other reward or purchase mechanisms. A new deployment has a separate claim history. The inherited `FAUCET_COOLDOWN` getter is a legacy compatibility constant and does not govern this token’s overridden claim function. Sepolia ETH is required for gas.
 
 **Summon odds:** Assuming uniform distribution of the implemented 8-bit FHE roll, Common 60.15625%, Rare 25%, Epic 10.9375% and Legendary 3.90625%. These are algorithmic probabilities, not a per-roll public fairness proof.
+
+**Starting fighter stats:** For ordinary newly summoned, unforged fighters, attack, defense and speed are fixed by character and rarity. Two originals of the same character and rarity have identical stats; different characters may have different totals, and each higher rarity has greater starting power. Fusion increases stats using the formula above. NPC guardians can have an additional configured stat bias. Character and rarity are still randomly selected and encrypted, but the fixed profile means an original fighter's stats are inferable when both are known.
 
 **Forge recovery:** After reservation, the UI attempts proof retrieval and prompts for the second wallet confirmation. Until successful settlement, inputs remain locked as `IN FORGE`. Use the Barracks recovery banner or Twin Forge page to resume verification or cancel and return escrow. A pending state is not a completed fusion.
 
@@ -118,7 +120,7 @@ Only `README.md` at the repository root is intended for publication among Markdo
 
 | Encrypted or restricted | Public or inferable |
 | --- | --- |
-| Fighter archetype, rarity and stats; confidential cSHARD balances; intermediate FHE calculations. Authorized owners can decrypt their data. | Wallet addresses, transactions, fighter IDs and ownership links, lobby participants, timestamps, profiles and champion information. |
+| Encrypted fighter archetype, rarity and stats; confidential cSHARD balances; intermediate FHE calculations. Authorized owners can decrypt their data. | Wallet addresses, transactions, fighter IDs and ownership links, lobby participants, timestamps, profiles and champion information. An ordinary unforged fighter's fixed stats are inferable if its character and rarity are known. |
 | Unrevealed encrypted battle and quest results. | Revealed outcome bits and quest claims; fixed costs, tournament prize amounts and repeated activity can reveal additional information. |
 | Tournament squad IDs before their commitment is revealed. | Tournament entrants, the commitment, revealed squad IDs, bracket results and prize amount. |
 
@@ -126,27 +128,29 @@ Opponent cards are hidden **in the interface**, not anonymous on-chain. Saved sq
 
 ## Sepolia contracts and verification
 
-| Contract | Current address |
-| --- | --- |
-| VeilbornArenaTen | [`0xd439909820BCa42E5E6C6CAe0F5e725aA96cf697`](https://sepolia.etherscan.io/address/0xd439909820BCa42E5E6C6CAe0F5e725aA96cf697) |
-| VeilShard (cSHARD) | [`0xd29a1c08BC0d38bF4929a067194E28a2fF2D2B6E`](https://sepolia.etherscan.io/address/0xd29a1c08BC0d38bF4929a067194E28a2fF2D2B6E) |
-| VeilFHECircuitTen | [`0xF356663F9a7c5bA8bf671b123b5964754EEAd046`](https://sepolia.etherscan.io/address/0xF356663F9a7c5bA8bf671b123b5964754EEAd046) |
-| Two-phase prize tournament V3 | [`0x9E861F435F3A206647767C63128aD0D3c5979538`](https://sepolia.etherscan.io/address/0x9E861F435F3A206647767C63128aD0D3c5979538) |
+| Contract | Address | Deployment block |
+| --- | --- | ---: |
+| VeilbornArenaTen | [`0x2201fB74D30338a6aC7A8EE10623D1bE7E759d21`](https://sepolia.etherscan.io/address/0x2201fB74D30338a6aC7A8EE10623D1bE7E759d21) | 12328564 |
+| VeilShardOnce (cSHARD) | [`0x0C10601bD98450544d68D33E4C8f6bcEB2044968`](https://sepolia.etherscan.io/address/0x0C10601bD98450544d68D33E4C8f6bcEB2044968) | 12328562 |
+| VeilFHECircuitTen | [`0x25e3d517124fa9683Fd236Fc717aBaCf521f0912`](https://sepolia.etherscan.io/address/0x25e3d517124fa9683Fd236Fc717aBaCf521f0912) | 12328563 |
+| Two-phase prize tournament V3 | [`0x9Eac0AF71BD77799a584DF1d59BD0D4Fe5F3fF3c`](https://sepolia.etherscan.io/address/0x9Eac0AF71BD77799a584DF1d59BD0D4Fe5F3fF3c) | 12328567 |
 
-The fresh arena is a new testnet deployment: fighters, cSHARD, XP and quest progress are separate from the prior contracts and are not migrated. Four seeded NPC guardians have three fighters and one lobby each; player accounts start with none. The new manifest is in this workspace; a hosted frontend must be rebuilt and redeployed to use it. If Telegram is enabled, update the backend `ARENA_ADDRESS` and `TELEGRAM_START_BLOCK` (12322391) and restart its single worker. Existing watcher cursor state may need appropriate reinitialization; do not reuse the old arena address.
+These are the contracts recorded in the workspace's active **Sepolia testnet** manifest, not Ethereum mainnet. The deployer address is [`0x76233C3D6c4D1A715Acad5D83031E686b2a88349`](https://sepolia.etherscan.io/address/0x76233C3D6c4D1A715Acad5D83031E686b2a88349). Source verification on Etherscan has not been confirmed. Publishing the source files to GitHub is not the same as verifying them on Etherscan.
+
+The fresh arena is a new testnet deployment: fighters, cSHARD, XP and quest progress are separate from the prior contracts and are not migrated. Four seeded NPC guardians have three fighters and one lobby each; player accounts start with none. The new manifest is in this workspace; a hosted frontend must be rebuilt and redeployed to use it. If Telegram is enabled, update the backend `ARENA_ADDRESS` and `TELEGRAM_START_BLOCK` (12328564) and restart its single worker. Existing watcher cursor state may need appropriate reinitialization; do not reuse the old arena address.
 
 For the backend Telegram watcher, set these **public, non-secret** deployment values in your backend environment and restart the worker:
 
 ```dotenv
-ARENA_ADDRESS=0xd439909820BCa42E5E6C6CAe0F5e725aA96cf697
-TELEGRAM_START_BLOCK=12322391
+ARENA_ADDRESS=0x2201fB74D30338a6aC7A8EE10623D1bE7E759d21
+TELEGRAM_START_BLOCK=12328564
 ```
 
 `ARENA_ADDRESS` identifies the game contract; it is not a wallet address, a private key, or a MongoDB connection string. Configure bot and database credentials separately and privately.
 
 Key source: [arena](contracts/contracts/VeilbornArenaTen.sol), [FHE circuit](contracts/contracts/VeilFHECircuitTen.sol), [cSHARD](contracts/contracts/VeilShardOnce.sol), [two-phase prize tournament](contracts/contracts/VeilPrizeTournamentV3.sol), and [frontend deployment manifest](frontend/src/contracts/deployments.json).
 
-Deployment transactions, contract links, ownership, four NPC lobbies and an empty deployer Barracks were checked on Sepolia. The frontend production build passed locally; rebuild it for your hosting environment before publishing. Local mock-FHE tests covered the once-per-wallet starter grant, ten archetypes, fusion, a proof-verified fight, and a complete four-player prize tournament. A disposable Sepolia wallet successfully claimed the starter grant, and a second claim from that wallet was rejected by an on-chain call. This is unaudited testnet software; a complete live multi-wallet tournament, hosted Telegram and browser-wallet journey have not been verified.
+The new deployment's contract links and ownership, four NPC lobbies, 12 encrypted guardian fighters and arena ACL permissions were checked on Sepolia. A disposable wallet claimed the starter grant; a second claim was rejected by an on-chain call. A separate disposable wallet completed a live summon, verified the payment proof and privately decrypted three fighters whose stats matched the fixed profiles. Local mock-FHE tests covered all ten profiles and four rarities, fusion, a proof-verified fight and a complete four-player prize tournament. The frontend production build passed locally; a hosted frontend must be rebuilt and redeployed to use the new manifest. These checks do not establish Etherscan source verification or an audit. A complete live multi-wallet tournament, hosted Telegram flow and browser-wallet journey have not been verified.
 
 
 ## Local setup and tests
@@ -202,8 +206,8 @@ No database reset is required for an on-chain redeployment. A MongoDB wipe delet
 
 1. Back up the exact **test** database, stop backend workers, and privately configure `MONGODB_URI` in `backend/.env` (or the process environment). Never put credentials in the command or share the URI.
 2. From `backend`, run `npm ci` if needed, then run the dry run: `node clear-db.js --db veilborn` (use your actual database name). Check the printed host, database and collection counts.
-3. Only if they are correct, execute: `node clear-db.js --db veilborn --execute --confirm-db veilborn --confirm-host YOUR-CLUSTER-HOST --confirm-wipe DELETE_ALL_DOCUMENTS`. Replace `YOUR-CLUSTER-HOST` with the exact hostname from the dry run, and use your actual database name in both database arguments. The script deletes without further prompts; the confirmations are mandatory.
-4. Restart the backend worker. `node clear-db.js --help` shows usage. The equivalent npm command is `npm run db:clear --` followed by the same arguments.
+3. Only if they are correct, execute: `node clear-db.js --db veilborn --execute --confirm-db veilborn --confirm-host YOUR-CLUSTER-HOST --confirm-wipe DELETE_ALL_DOCUMENTS`. Replace `YOUR-CLUSTER-HOST` with the exact host value from the dry run, and use your actual database name in both database arguments. For a standard replica-set URI, the host value is the entire comma-separated seed list including ports; for a single-host or SRV URI, use the host shown by the script. The script deletes without further prompts; the confirmations are mandatory.
+4. Restart the backend worker. If Telegram cursors were deleted, the watcher may scan again from `TELEGRAM_START_BLOCK` and could enqueue historical events. `node clear-db.js --help` shows usage. The equivalent npm command is `npm run db:clear --` followed by the same arguments.
 
 ### Before pushing to GitHub
 

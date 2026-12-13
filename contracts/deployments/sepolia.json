@@ -2,25 +2,26 @@
   "network": "sepolia",
   "chainId": 11155111,
   "deployer": "0x76233C3D6c4D1A715Acad5D83031E686b2a88349",
-  "deployedAt": "2026-12-12T12:49:46.042677+00:00",
+  "deployedAt": "2026-12-13T10:48:00.000Z",
   "fighterEncoding": "ten-v1",
   "faucetPolicy": "one-per-wallet",
+  "statPolicy": "fixed-character-rarity-v1",
   "contracts": {
     "VeilShard": {
-      "address": "0xd29a1c08BC0d38bF4929a067194E28a2fF2D2B6E",
-      "blockNumber": 12322387
+      "address": "0x0C10601bD98450544d68D33E4C8f6bcEB2044968",
+      "blockNumber": 12328562
     },
     "VeilFHECircuit": {
-      "address": "0xF356663F9a7c5bA8bf671b123b5964754EEAd046",
-      "blockNumber": 12322390
+      "address": "0x25e3d517124fa9683Fd236Fc717aBaCf521f0912",
+      "blockNumber": 12328563
     },
     "VeilbornArena": {
-      "address": "0xd439909820BCa42E5E6C6CAe0F5e725aA96cf697",
-      "blockNumber": 12322391
+      "address": "0x2201fB74D30338a6aC7A8EE10623D1bE7E759d21",
+      "blockNumber": 12328564
     },
     "VeilPrizeTournamentV3": {
-      "address": "0x9E861F435F3A206647767C63128aD0D3c5979538",
-      "blockNumber": 12322393
+      "address": "0x9Eac0AF71BD77799a584DF1d59BD0D4Fe5F3fF3c",
+      "blockNumber": 12328567
     }
   },
   "npcGuardians": [

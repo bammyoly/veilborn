@@ -26,6 +26,16 @@ library VeilFHECircuitTen {
         if (forceArchetype) { require(fixedArch < 10, "Invalid archetype"); arch = FHE.asEuint8(fixedArch); }
 
         euint8 roll = FHE.asEuint8(FHE.shr(seed, 8));
+        return fighterFromRoll(arch, roll, npcBias, paid);
+    }
+
+    /// @dev Deterministic original stats per encrypted archetype and rarity.
+    /// Character and rarity remain encrypted; no stat roll affects the result.
+    /// The guardian-only bias is retained separately from the player baseline.
+    /// Each packed table entry holds attack, defense, speed offsets in 4-bit nibbles.
+    function fighterFromRoll(euint8 arch, euint8 roll, uint16 npcBias, ebool paid)
+        internal returns (euint64)
+    {
         ebool isLeg = FHE.ge(roll, 246);
         ebool isEpic = FHE.ge(roll, 218);
         ebool isRare = FHE.ge(roll, 154);
@@ -43,9 +53,16 @@ library VeilFHECircuitTen {
         );
         euint16 baseOffset = FHE.add(tierBase, FHE.asEuint16(npcBias));
 
-        euint16 atk = FHE.add(baseOffset, FHE.and(FHE.asEuint16(FHE.shr(seed, 16)), 15));
-        euint16 def = FHE.add(baseOffset, FHE.and(FHE.asEuint16(FHE.shr(seed, 24)), 15));
-        euint16 spd = FHE.add(baseOffset, FHE.and(FHE.asEuint16(FHE.shr(seed, 32)), 15));
+        // Roster order: Ronin-9, Ember, Goliath, Spark, Shadow, Valkyrie,
+        // Orion, Nightshade, Ironclad, Kai. Packed as 0xSDA.
+        uint16[10] memory offsets = [uint16(0x649), 0x83a, 0x4a8, 0x848, 0x94a, 0x7a7, 0x95b, 0x97a, 0x7c8, 0xaaa];
+        euint16 profile = FHE.asEuint16(offsets[0]);
+        for (uint8 i = 1; i < 10; i++) {
+            profile = FHE.select(FHE.eq(arch, i), FHE.asEuint16(offsets[i]), profile);
+        }
+        euint16 atk = FHE.add(baseOffset, FHE.and(profile, 15));
+        euint16 def = FHE.add(baseOffset, FHE.and(FHE.shr(profile, 4), 15));
+        euint16 spd = FHE.add(baseOffset, FHE.and(FHE.shr(profile, 8), 15));
 
         euint64 card = pack(arch, rarity, atk, def, spd, FHE.asEuint8(0));
         return FHE.select(paid, card, FHE.asEuint64(0));
