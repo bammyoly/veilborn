@@ -44,7 +44,6 @@ import {
   type Hex,
   type WalletClient,
 } from "viem";
-import type { ZamaSDK } from "@zama-fhe/sdk";
 import {
   VEIL_SHARD_ABI,
   VEILBORN_ARENA_ABI,
@@ -58,10 +57,10 @@ import {
 } from "./contracts";
 import {
   sepoliaPublicClient,
-  buildZamaSDK,
   isEncryptedValueZero,
 } from "./lib/zama";
 import {decryptWithAclRetry, revealFighterWord} from "./lib/decryption";
+import { requireZamaWallet, useZamaWallet, WALLET_SYNC_MESSAGE } from "./lib/zamaWallet";
 import {
   FighterCard,
   FighterDetailModal,
@@ -332,7 +331,7 @@ export function App() {
 
   // RainbowKit + Wagmi Hooks
   const { openConnectModal } = useConnectModal();
-  const { address: wagmiAddress, isConnected: wagmiConnected } = useAccount();
+  const { address: wagmiAddress, isConnected: wagmiConnected, connector: selectedConnector, chainId: walletChainId } = useAccount();
   const { data: wagmiWalletClient } = useWalletClient();
 
   const activeAccount: Address | null = wagmiConnected && wagmiAddress ? wagmiAddress : null;
@@ -375,7 +374,7 @@ export function App() {
   const closeBattle = () => { setActiveBattle(null); setPendingShowdownTarget(null); setShowdownSubmitted(false); setShowdownError(""); };
 
   // Zama SDK
-  const [zamaSdk, setZamaSdk] = useState<ZamaSDK>(() => buildZamaSDK());
+  const { sdk: zamaSdk, ready: zamaWalletReady } = useZamaWallet(activeAccount, activeWalletClient, selectedConnector, walletChainId);
   const [veilSightUnlocked, setVeilSightUnlocked] = useState(false);
 
   // Player Onchain State
@@ -522,17 +521,6 @@ export function App() {
       setToast((prev) => (prev?.text === text ? null : prev));
     }, 6500);
   }, []);
-
-  // Sync Zama SDK whenever activeWalletClient changes
-  useEffect(() => {
-    if (activeWalletClient) {
-      const eth = (window as unknown as { ethereum?: Parameters<typeof buildZamaSDK>[1] }).ethereum;
-      setZamaSdk(buildZamaSDK(activeWalletClient, eth));
-    } else {
-      setZamaSdk(buildZamaSDK());
-      setVeilSightUnlocked(false);
-    }
-  }, [activeWalletClient]);
 
   // -------------------------------------------------------------------------
   // Live Sepolia Arena, XP Leaderboard & Veil Fight Lobby Pollers
@@ -1016,7 +1004,8 @@ export function App() {
       customArenaHandles: `0x${string}`[] = [],
       explicitShardHandle?: `0x${string}` | null,
     ) => {
-      if (!activeAccount || !activeWalletClient) return null;
+      if (!activeAccount || !activeWalletClient) throw new Error(WALLET_SYNC_MESSAGE);
+      requireZamaWallet(zamaSdk, zamaWalletReady, activeAccount);
 
       const seen = new Set<string>();
       const inputs: Array<{ encryptedValue: `0x${string}`; contractAddress: Address }> = [];
@@ -1107,6 +1096,7 @@ export function App() {
       shardAddr,
       arenaAddr,
       zamaSdk,
+      zamaWalletReady,
     ],
   );
 
@@ -1120,7 +1110,7 @@ export function App() {
       );
     } catch (err: unknown) {
       console.error("Unmask failed", err);
-      showToast("error", "Your vault or combatants could not be unmasked yet. Check your wallet and try again shortly.");
+      showToast("error", err instanceof Error && (err.message === WALLET_SYNC_MESSAGE || err.name === "WalletNotConnectedError") ? WALLET_SYNC_MESSAGE : "Your vault or combatants could not be unmasked yet. Check your wallet and try again shortly.");
     } finally {
       setBusyMessage(null);
     }
@@ -1135,6 +1125,7 @@ export function App() {
       const handle = await sepoliaPublicClient.readContract({address: shardAddr, abi: VEIL_SHARD_ABI, functionName: "confidentialBalanceOf", args: [activeAccount], blockNumber: head}) as Hex;
       setShardBalanceHandle(handle);
       if (isEncryptedValueZero(handle)) {setDecryptedShardRaw(0n);setVaultProof(null);showToast("info", "Your cSHARD vault is empty.");return;}
+      requireZamaWallet(zamaSdk, zamaWalletReady, activeAccount);
       const result = await decryptWithAclRetry(zamaSdk.decryption, [{encryptedValue:handle,contractAddress:shardAddr}], activeAccount);
       const found = Object.entries(result).find(([key]) => normalizeHandleKey(key) === normalizeHandleKey(handle));
       if (!found || found[1] == null) throw Error("The decryption service did not return your vault balance. Retry.");
@@ -1142,7 +1133,7 @@ export function App() {
       setDecryptedShardRaw(amount);
       setVaultProof({account:activeAccount.toLowerCase(),handle:normalizeHandleKey(handle),amount});
       showToast("success", `Vault unmasked: ${formatShards(amount)} cSHARD.`);
-    } catch (err: unknown) {console.error("Vault unmask failed",err);showToast("error", "Your vault could not be unmasked yet. Check your wallet and try again shortly.");}
+    } catch (err: unknown) {console.error("Vault unmask failed",err);showToast("error", err instanceof Error && (err.message === WALLET_SYNC_MESSAGE || err.name === "WalletNotConnectedError") ? WALLET_SYNC_MESSAGE : "Your vault could not be unmasked yet. Check your wallet and try again shortly.");}
     finally {setBusyMessage(null);}
   };
 
@@ -1367,6 +1358,7 @@ export function App() {
       setBusyMessage("Unmasking this combatant…");
       const [owner,burned,handle] = await sepoliaPublicClient.readContract({address:arenaAddr,abi:VEILBORN_ARENA_ABI,functionName:"getFighterCiphertext",args:[BigInt(fighter.id)]}) as [Address,boolean,Hex];
       if(owner.toLowerCase()!==activeAccount.toLowerCase()||burned||isEncryptedValueZero(handle)) throw Error("Fighter ownership or ciphertext could not be confirmed.");
+      requireZamaWallet(zamaSdk, zamaWalletReady, activeAccount);
       const value=await revealFighterWord(zamaSdk.decryption,handle,arenaAddr,activeAccount,{onRetry:()=>setBusyMessage("The veil is still settling; retrying this reveal…")});
       if(forgeScopeRef.current!==forgeScope)return;
       setRevealedSummonIds(ids => ids.includes(fighter.id) ? ids : [...ids, fighter.id]);
@@ -1374,7 +1366,7 @@ export function App() {
       setFighters(prev => prev.map(f => f.id === fighter.id ? { ...f, handle, decrypted: unpackFighter(value) } : f));
     } catch (err: unknown) {
       console.error("Fighter reveal failed", err);
-      showToast("error", "Could not unmask this fighter yet. Please retry shortly; no new summon or payment is needed.");
+      showToast("error", err instanceof Error && (err.message === WALLET_SYNC_MESSAGE || err.name === "WalletNotConnectedError") ? WALLET_SYNC_MESSAGE : "Could not unmask this fighter yet. Please retry shortly; no new summon or payment is needed.");
     } finally { setBusyMessage(null); }
   };
 
@@ -1479,6 +1471,7 @@ export function App() {
       const handle=await sepoliaPublicClient.readContract({address:shardAddr,abi:VEIL_SHARD_ABI,functionName:"confidentialBalanceOf",args:[account],blockNumber}) as Hex;
       if (forgeScopeRef.current!==`${arenaAddr.toLowerCase()}:${account.toLowerCase()}`) return false;
       if (isEncryptedValueZero(handle)) {setShardBalanceHandle(handle);setDecryptedShardRaw(0n);setVaultProof(null);return true;}
+      requireZamaWallet(zamaSdk, zamaWalletReady, account);
       const result=await decryptWithAclRetry(zamaSdk.decryption,[{encryptedValue:handle,contractAddress:shardAddr}],account);
       const found=Object.entries(result).find(([key])=>normalizeHandleKey(key)===normalizeHandleKey(handle));
       if (!found || found[1]==null) return false;

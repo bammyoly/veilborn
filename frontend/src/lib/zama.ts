@@ -10,8 +10,6 @@ import { web } from "@zama-fhe/sdk/web";
 import { sepolia as zamaSepolia } from "@zama-fhe/sdk/chains";
 import {
   createPublicClient,
-  createWalletClient,
-  custom,
   fallback,
   getAddress,
   http,
@@ -67,65 +65,6 @@ export function buildZamaSDK(walletClient?: WalletClient, ethereumProvider?: EIP
 // keep this helper in sync with its cache key format.
 export async function forgetBadDecrypt(account: Address, contract: Address, handle: Hex): Promise<void> {
   await sharedCredentialStorage.delete(`zama:decrypt:${getAddress(account)}:${getAddress(contract)}:${handle.toLowerCase()}`);
-}
-
-// ---------------------------------------------------------------------------
-// Wallet Helpers (Browser Extension EIP-1193)
-// ---------------------------------------------------------------------------
-
-export async function connectInjectedWallet(): Promise<{
-  walletClient: WalletClient;
-  address: Address;
-  ethereum: EIP1193Provider;
-}> {
-  const eth = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
-  if (!eth) {
-    throw new Error(
-      "No browser wallet detected in this window. Open the site in a full browser tab with a compatible wallet extension.",
-    );
-  }
-
-  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as Address[];
-  if (!accounts || accounts.length === 0) {
-    throw new Error("No wallet accounts authorized.");
-  }
-
-  // Ensure wallet is on Sepolia (0xaa36a7 = 11155111)
-  const currentChainHex = (await eth.request({ method: "eth_chainId" })) as string;
-  if (parseInt(currentChainHex, 16) !== viemSepolia.id) {
-    try {
-      await eth.request({
-        method: "wallet_switchEthereumChain",
-        params: [{ chainId: "0xaa36a7" }],
-      });
-    } catch (switchErr: unknown) {
-      const code = (switchErr as { code?: number })?.code;
-      if (code === 4902) {
-        await eth.request({
-          method: "wallet_addEthereumChain",
-          params: [
-            {
-              chainId: "0xaa36a7",
-              chainName: "Ethereum Sepolia",
-              nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
-              rpcUrls: [SEPOLIA_RPC_PRIMARY],
-              blockExplorerUrls: ["https://sepolia.etherscan.io"],
-            },
-          ],
-        });
-      } else {
-        throw switchErr;
-      }
-    }
-  }
-
-  const walletClient = createWalletClient({
-    account: accounts[0],
-    chain: viemSepolia,
-    transport: custom(eth),
-  });
-
-  return { walletClient, address: accounts[0], ethereum: eth };
 }
 
 export { ZERO_ENCRYPTED_VALUE, isEncryptedValueZero };
