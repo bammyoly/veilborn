@@ -4,12 +4,12 @@ VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**.
 
 > **Testnet prototype, not production financial software.** Contracts, privacy and economics have not been independently audited. Wallet addresses and other metadata remain public; hidden opponent details in the interface are not on-chain anonymity. Dependency audit findings, including a critical MongoDB driver advisory, require remediation and compatibility testing; a package advisory alone does not establish exploitation.
 
-**App:** `https://veilborn-ten.vercel.app/` (testnet). The domain has been flagged by Zerion/Blockaid; do not bypass a wallet warning. The reason and any classification review remain unresolved. The local workspace may contain changes not yet deployed.  
+**App:** `https://veilborn-arena.vercel.app/` (testnet). Domain got been flagged by Zerion/Blockaid; Appeal in progress.
 **Demo video:** Not yet supplied. The in-game transition clips are not a submission demo.  
 **Network:** Ethereum Sepolia (`11155111`). Players need Sepolia ETH for gas.  
 **In-app guides:** `/guide`, `/combatants` and `/protocol`, linked from the landing page.
 
-## Judge's quick tour
+## Quick tour
 
 1. Open the landing page and visit **How to Play**, **The Combatants** and **The Protocol**. These can be viewed before connecting a wallet.
 2. Connect a Sepolia wallet with test ETH. In the **Shard Sanctum**, claim the 500 cSHARD test faucet once per wallet; unmask the balance.
