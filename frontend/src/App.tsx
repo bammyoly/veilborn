@@ -2,6 +2,7 @@ import { PrizeTournamentsV3 } from "./components/PrizeTournamentsV3";
 import { HeroScene } from "./components/HeroScene";
 import { LandingExperience } from "./components/LandingExperience";
 import { DesktopExperienceNotice } from "./components/DesktopExperienceNotice";
+import { OwnerPurchaseTotal } from "./components/OwnerPurchaseTotal";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useWalletClient } from "wagmi";
@@ -391,7 +392,7 @@ export function App() {
   const [faucetClaimStatus, setFaucetClaimStatus] = useState<{ account: string; token: string; claimed: boolean } | null>(null);
   const faucetBusyRef = useRef(false);
   const [isOperatorApproved, setIsOperatorApproved] = useState<boolean>(false);
-  const [protocolEthRevenue, setProtocolEthRevenue] = useState<string>("0.0000");
+  const [purchaseRevision, setPurchaseRevision] = useState(0);
   const [customEthInput, setCustomEthInput] = useState<string>("0.001");
 
   // Encrypted Handles & Decrypted Cache (keys normalized to lowercase)
@@ -544,17 +545,6 @@ export function App() {
       if (!arenaAddr || !shardAddr) return;
       const generation = ++worldRefreshGeneration.current;
       try {
-        try {
-          const rev = (await sepoliaPublicClient.readContract({
-            address: shardAddr,
-            abi: VEIL_SHARD_ABI,
-            functionName: "totalEthRevenue",
-          })) as bigint;
-          setProtocolEthRevenue(Number(formatEther(rev)).toFixed(4));
-        } catch {
-          // ignore
-        }
-
         // 1. Read Commanders
         const count = (await sepoliaPublicClient.readContract({
           address: arenaAddr,
@@ -1206,7 +1196,9 @@ export function App() {
         args: [true],
         value: valueWei,
       });
-      await sepoliaPublicClient.waitForTransactionReceipt({ hash });
+      const receipt = await sepoliaPublicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") throw new Error("Shard purchase transaction reverted.");
+      setPurchaseRevision(value => value + 1);
 
       const newBalHandle = (await sepoliaPublicClient.readContract({
         address: shardAddr,
@@ -3144,7 +3136,7 @@ export function App() {
                 <div className="rounded-2xl border-2 border-amber-500/50 bg-gradient-to-r from-[#170d06] via-[#120912] to-[#0a080f] p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-2xl">
                   <div className="space-y-2 max-w-2xl">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/90 border border-amber-400/50 text-amber-300 text-xs font-extrabold uppercase tracking-widest">
-                      <ShoppingBag className="w-3.5 h-3.5" /> Shard Sanctum · Onchain Revenue Engine
+                      <ShoppingBag className="w-3.5 h-3.5" /> Shard Sanctum · Sepolia Testnet
                     </div>
                     <h1 className="font-veil text-3xl sm:text-4xl font-black text-white">
                       SWAP SEPOLIA ETH FOR CONFIDENTIAL cSHARD
@@ -3153,13 +3145,12 @@ export function App() {
                       Acquire confidential <code className="text-amber-300">ERC-7984 cSHARD</code>{" "}
                       directly from <code className="text-stone-200">VeilShard.buyShards</code>.
                       Every swap mints encrypted shards into your vault, automatically approves{" "}
-                      <code className="text-stone-200">VeilbornArena</code>, and accrues real
-                      Sepolia ETH protocol revenue.
+                      <code className="text-stone-200">VeilbornArena</code>. Purchases use testnet ETH.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 w-full lg:w-auto shrink-0">
-                    <div className="rounded-xl bg-black/75 border border-amber-500/40 p-4">
+                  <div className="flex flex-wrap gap-3 w-full lg:w-auto shrink-0">
+                    <div className="min-w-[180px] flex-1 rounded-xl bg-black/75 border border-amber-500/40 p-4">
                       <div className="text-[10px] font-mono uppercase text-stone-400">
                         Your Decrypted Vault
                       </div>
@@ -3173,17 +3164,7 @@ export function App() {
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-black/75 border border-emerald-500/40 p-4">
-                      <div className="text-[10px] font-mono uppercase text-stone-400">
-                        Protocol ETH Revenue
-                      </div>
-                      <div className="font-veil text-xl font-black text-emerald-400 mt-1">
-                        {protocolEthRevenue} ETH
-                      </div>
-                      <div className="text-[11px] font-mono text-stone-400 mt-0.5">
-                        Rate: 1 ETH = 1,000,000 cSHARD
-                      </div>
-                    </div>
+                    <OwnerPurchaseTotal account={activeAccount} shard={shardAddr} refreshKey={purchaseRevision} />
                   </div>
                 </div>
 

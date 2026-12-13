@@ -1,4 +1,4 @@
-# VEILBORN — a confidential arena battler
+# VEILBORN — a confidential battle arena
 
 VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**. Players summon encrypted fighters, build squads, fight three-lane battles, complete quests, fuse matching fighters and host four- or eight-player tournaments with confidential cSHARD prizes. Smart contracts operate on encrypted fighter data; the player can request authorized decryption of their own fighters.
 
