@@ -71,12 +71,18 @@ function createTelegram({ app, auth, mongoose, token, username, webhookSecret, r
     if (supplied.length!==expected.length || !crypto.timingSafeEqual(supplied,expected)) return res.sendStatus(403);
     try {
       const msg=req.body?.message;
-      const code=typeof msg?.text==='string' ? msg.text.match(/^\/start(?:@[A-Za-z0-9_]+)? ([A-Za-z0-9_-]{32})$/)?.[1] : null;
-      if (code && msg.chat?.type==='private' && Number.isSafeInteger(msg.chat?.id)) {
-        const pending=await Pending.findOneAndDelete({code,expiresAt:{$gt:new Date()}}).lean();
-        if (pending) await Link.findOneAndUpdate({address:pending.address},{$set:{chatId:String(msg.chat.id)}},{upsert:true});
-      }
-      res.sendStatus(200);
+      // Never respond with account-link details in a group chat.
+      if (msg?.chat?.type !== 'private' || !Number.isSafeInteger(msg.chat.id) || typeof msg.text !== 'string') return res.sendStatus(200);
+      const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(.+))?$/.exec(msg.text.trim());
+      if (!start) return res.sendStatus(200);
+      const code = start[1] && /^[A-Za-z0-9_-]{32}$/.test(start[1]) ? start[1] : null;
+      if (!code) return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'To link your wallet, return to VEILBORN, select Connect Telegram and open the new private link. If you already linked, use Check status in the game.'});
+      const pending=await Pending.findOneAndDelete({code,expiresAt:{$gt:new Date()}}).lean();
+      if (!pending) return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'This link may have expired or already been used. Check status in VEILBORN; if it is not linked, request a new Connect Telegram link.'});
+      await Link.findOneAndUpdate({address:pending.address},{$set:{chatId:String(msg.chat.id)}},{upsert:true});
+      // Telegram executes this Bot API method from the webhook response. The
+      // private code and wallet address are never echoed into the message.
+      return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'Your wallet is connected to VEILBORN Telegram alerts. Return to the game and select Check status to confirm.'});
     } catch {res.sendStatus(500);}
   });
   async function enqueue(log) {
