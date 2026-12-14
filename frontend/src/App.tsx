@@ -3,6 +3,7 @@ import { HeroScene } from "./components/HeroScene";
 import { LandingExperience } from "./components/LandingExperience";
 import { DesktopExperienceNotice } from "./components/DesktopExperienceNotice";
 import { OwnerPurchaseTotal } from "./components/OwnerPurchaseTotal";
+import { LobbyHostIdentity } from "./components/LobbyHostIdentity";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useWalletClient } from "wagmi";
@@ -60,7 +61,7 @@ import {
   isEncryptedValueZero,
 } from "./lib/zama";
 import {decryptWithAclRetry, revealFighterWord} from "./lib/decryption";
-import { requireZamaWallet, useZamaWallet, WALLET_SYNC_MESSAGE } from "./lib/zamaWallet";
+import { requireZamaWallet, useZamaWallet, walletClientMatches, WALLET_SYNC_MESSAGE } from "./lib/zamaWallet";
 import {
   FighterCard,
   FighterDetailModal,
@@ -82,6 +83,7 @@ import { useSavedSquads } from "./lib/squads";
 import { SavedSquadManager } from "./components/SavedSquads";
 import { InfoPage } from "./components/InfoPages";
 import { starterFaucetStatus } from "./lib/faucet";
+import { useStarterClaim } from "./lib/useStarterClaim";
 import { OnchainQuests, QUEST_ABI } from "./components/OnchainQuests";
 import { api, isValidUsername, type BackendUser } from "./lib/api";
 import { parseOnchainProfile, type OnchainProfileTuple } from "./lib/profile";
@@ -336,6 +338,8 @@ export function App() {
 
   const activeAccount: Address | null = wagmiConnected && wagmiAddress ? wagmiAddress : null;
   const activeWalletClient: WalletClient | null = wagmiWalletClient ?? null;
+  const walletContextRef = useRef({ account: activeAccount, wallet: activeWalletClient, connector: selectedConnector, chainId: walletChainId });
+  walletContextRef.current = { account: activeAccount, wallet: activeWalletClient, connector: selectedConnector, chainId: walletChainId };
   const savedSquads = useSavedSquads(activeAccount, arenaAddr, activeWalletClient);
 
   // Navigation & Modals — BARRACKS ("roster") IS FIRST / DEFAULT MENU!
@@ -388,7 +392,7 @@ export function App() {
   const [hasDefenseSquad, setHasDefenseSquad] = useState<boolean>(false);
   const [myActiveLobbyId, setMyActiveLobbyId] = useState<number>(0);
   const [faucetNextReady, setFaucetNextReady] = useState<number>(0);
-  const [faucetClaimStatus, setFaucetClaimStatus] = useState<{ account: string; token: string; claimed: boolean } | null>(null);
+  const { claimed: scopedStarterClaim, checkFailed: faucetCheckFailed, refresh: refreshStarterClaim, markClaimed: markStarterClaimed } = useStarterClaim(activeAccount, shardAddr, chainContracts?.faucetPolicy === "one-per-wallet");
   const faucetBusyRef = useRef(false);
   const [isOperatorApproved, setIsOperatorApproved] = useState<boolean>(false);
   const [purchaseRevision, setPurchaseRevision] = useState(0);
@@ -690,7 +694,7 @@ export function App() {
             const built: OpenLobbyItem = {
               lobbyId: lid,
               host,
-              hostHandle: cmdInfo?.handle || `${host.slice(0, 6)}…${host.slice(-4)}`,
+              hostHandle: isChampionBot ? "Veilborn Bot" : (cmdInfo?.handle || `${host.slice(0, 6)}…${host.slice(-4)}`),
               hostWins: cmdInfo?.wins || 0,
               hostXp: cmdInfo?.xp ?? npcMeta?.initialXp ?? 0,
               isChampionBot,
@@ -719,7 +723,7 @@ export function App() {
       if (!arenaAddr || !shardAddr) return;
       const generation = ++playerRefreshGeneration.current;
       try {
-        const [ethBal, p, encBalHandle, lastClaim, starterClaimed, opApproved, rawCardIds, activeLob] =
+        const [ethBal, p, encBalHandle, lastClaim, opApproved, rawCardIds, activeLob] =
           await Promise.all([
             sepoliaPublicClient.getBalance({ address: userAddr }),
             sepoliaPublicClient.readContract({
@@ -741,12 +745,6 @@ export function App() {
               functionName: "lastFaucetClaim",
               args: [userAddr],
             }) as Promise<bigint>,
-            chainContracts?.faucetPolicy === "one-per-wallet" ? sepoliaPublicClient.readContract({
-              address: shardAddr,
-              abi: VEIL_SHARD_ABI,
-              functionName: "starterClaimed",
-              args: [userAddr],
-            }) as Promise<boolean> : Promise.resolve(false),
             sepoliaPublicClient.readContract({
               address: shardAddr,
               abi: VEIL_SHARD_ABI,
@@ -783,7 +781,6 @@ export function App() {
         if (isEncryptedValueZero(encBalHandle)) {
           setDecryptedShardRaw(0n);
         }
-        setFaucetClaimStatus({ account: userAddr.toLowerCase(), token: shardAddr.toLowerCase(), claimed: starterClaimed });
         setFaucetNextReady(lastClaim > 0n ? Number(lastClaim) + 1800 : 0);
         setIsOperatorApproved(opApproved);
 
@@ -1215,11 +1212,25 @@ export function App() {
 
   const handleClaimFaucet = async () => {
     if (!activeWalletClient || !activeAccount || faucetBusyRef.current || busyMessage) return;
-    if (chainContracts?.faucetPolicy === "one-per-wallet" && (faucetClaimStatus?.account !== activeAccount.toLowerCase() || faucetClaimStatus?.token !== shardAddr.toLowerCase() || faucetClaimStatus.claimed)) return;
+    if (!walletClientMatches(activeWalletClient, activeAccount, walletChainId)) { showToast("error", "Select the connected account on Sepolia and wait for the wallet to be ready."); return; }
     faucetBusyRef.current = true;
+    const claimScope = forgeScope;
+    const claimWalletStillSelected = () => {
+      const current = walletContextRef.current;
+      return forgeScopeRef.current === claimScope && current.wallet === activeWalletClient && current.connector === selectedConnector && current.account?.toLowerCase() === activeAccount.toLowerCase() && current.chainId === SEPOLIA_CHAIN_ID;
+    };
+    let hash: Hex | undefined;
+    let confirmed = false;
     try {
-      setBusyMessage("Claiming 500 starter cSHARD from the Veil Faucet…");
-      const hash = await activeWalletClient.writeContract({
+      setBusyMessage("Checking your starter claim on Sepolia…");
+      if (chainContracts?.faucetPolicy === "one-per-wallet") {
+        const alreadyClaimed = await refreshStarterClaim();
+        if (!claimWalletStillSelected()) throw new Error("Wallet changed. Reconnect and check your starter claim again.");
+        if (alreadyClaimed) { showToast("info", "This address has already claimed its starter cSHARD on this token."); return; }
+      }
+      if (!claimWalletStillSelected()) throw new Error("Wallet changed. Reconnect and check your starter claim again.");
+      setBusyMessage("Confirm the 500 cSHARD starter claim in your wallet…");
+      hash = await activeWalletClient.writeContract({
         account: activeAccount,
         chain: sepoliaPublicClient.chain,
         address: shardAddr,
@@ -1228,26 +1239,39 @@ export function App() {
         args: [true],
       });
       const receipt = await sepoliaPublicClient.waitForTransactionReceipt({ hash });
-      if (receipt.status !== "success") throw new Error("Starter claim transaction reverted.");
-      if (chainContracts?.faucetPolicy === "one-per-wallet") setFaucetClaimStatus({ account: activeAccount.toLowerCase(), token: shardAddr.toLowerCase(), claimed: true });
-
+      if (receipt.status !== "success") { hash = undefined; throw new Error("Starter claim transaction reverted. Check your claim status before retrying."); }
+      confirmed = true;
+      if (!claimWalletStillSelected()) { showToast("info", `Starter claim confirmed (${hash}). Reconnect the original wallet to view its vault.`); return; }
+      if (chainContracts?.faucetPolicy === "one-per-wallet") markStarterClaimed();
+      showToast("success", "Starter claim confirmed. Unmask your cSHARD vault if the balance is still sealed.");
       const newBalHandle = (await sepoliaPublicClient.readContract({
-        address: shardAddr,
-        abi: VEIL_SHARD_ABI,
-        functionName: "confidentialBalanceOf",
-        args: [activeAccount],
+        address: shardAddr, abi: VEIL_SHARD_ABI, functionName: "confidentialBalanceOf", args: [activeAccount], blockNumber: receipt.blockNumber,
       })) as `0x${string}`;
-
+      if (!claimWalletStillSelected()) return;
       setShardBalanceHandle(newBalHandle);
       setIsOperatorApproved(true);
-      await refreshPlayerState(activeAccount);
-
-      setBusyMessage("Decrypting updated cSHARD vault…");
+      await refreshPlayerState(activeAccount, receipt.blockNumber);
+      if (!claimWalletStillSelected()) return;
+      setBusyMessage("Unmasking updated cSHARD vault…");
       await decryptHandlesBatch([], newBalHandle);
-      showToast("success", "+500 starter cSHARD added to your confidential vault!");
     } catch (err: unknown) {
-      const e = err as { shortMessage?: string; message?: string };
-      showToast("error", e.shortMessage || e.message || "Faucet failed");
+      console.error("Starter claim issue", err);
+      if (confirmed) {
+        showToast("info", "Your starter claim was confirmed. Your vault could not be refreshed or unmasked yet; try Unmask Vault. Do not claim again.");
+      } else if (hash) {
+        showToast("info", `Starter claim submitted (${hash}). Check its Sepolia status before retrying.`);
+      } else {
+        let alreadyClaimed = false;
+        if (chainContracts?.faucetPolicy === "one-per-wallet" && claimWalletStillSelected()) {
+          try { alreadyClaimed = await refreshStarterClaim(); } catch { /* report the original failure, not a guessed claim */ }
+        }
+        if (alreadyClaimed) showToast("info", "This address has already claimed its starter cSHARD on this token.");
+        else {
+          const e = err as { shortMessage?: string; message?: string };
+          const message = e.shortMessage || e.message || "Starter claim failed. Check your wallet and retry.";
+          showToast("error", /insufficient funds|insufficient gas/i.test(message) ? "Wallet reports insufficient gas. Check the selected address has enough Sepolia ETH for the estimated maximum fee; gas estimation can also fail if a transaction would revert." : message);
+        }
+      }
     } finally {
       faucetBusyRef.current = false;
       setBusyMessage(null);
@@ -1259,19 +1283,15 @@ export function App() {
     try {
       setBusyMessage("Carving Commander Callsign onto the Veilborn Ledger…");
       const hash = await activeWalletClient.writeContract({
-        account: activeAccount,
-        chain: sepoliaPublicClient.chain,
-        address: arenaAddr,
-        abi: VEILBORN_ARENA_ABI,
-        functionName: "setHandle",
-        args: [handleDraft.trim()],
+        account: activeAccount, chain: sepoliaPublicClient.chain, address: arenaAddr,
+        abi: VEILBORN_ARENA_ABI, functionName: "setHandle", args: [handleDraft.trim()],
       });
-      await sepoliaPublicClient.waitForTransactionReceipt({ hash });
+      await sepoliaPublicClient.waitForTransactionReceipt({hash});
       setHandleModalOpen(false);
       await Promise.all([refreshPlayerState(activeAccount), refreshArenaWorld(activeAccount)]);
       showToast("success", `Registered Commander Callsign: ${handleDraft.trim()}`);
     } catch (err: unknown) {
-      showToast("error", (err as Error).message || "Failed setting callsign");
+      showToast("error", (err as {message?:string}).message || "Failed setting callsign");
     } finally {
       setBusyMessage(null);
     }
@@ -1597,7 +1617,7 @@ export function App() {
       if (!battleId || resultHandle === "0x0") throw Error(`Battle submitted (${hash}), but its event was not found; check the receipt before retrying.`);
       setActiveBattle({
         battleId,
-        opponentName: lobby.hostHandle,
+        opponentName: lobby.isChampionBot ? "Veilborn Bot" : displayNameFor(lobby.host, lobby.hostHandle),
         opponentAddress: lobby.host,
         opponentXp: lobby.hostXp,
         isLobbyStakeFight: true,
@@ -1619,7 +1639,7 @@ export function App() {
 
       setActiveBattle({
         battleId,
-        opponentName: lobby.hostHandle,
+        opponentName: lobby.isChampionBot ? "Veilborn Bot" : displayNameFor(lobby.host, lobby.hostHandle),
         opponentAddress: lobby.host,
         opponentXp: lobby.hostXp,
         isLobbyStakeFight: true,
@@ -1958,7 +1978,8 @@ export function App() {
         mode: "challenge-lobby",
         lobbyId: l.lobbyId,
         opponentAddress: l.host,
-        opponentName: l.hostHandle,
+        opponentIsBot: l.isChampionBot,
+        opponentName: l.isChampionBot ? "Veilborn Bot" : displayNameFor(l.host, l.hostHandle),
         opponentDivisionTitle: oppDiv.title,
         opponentDivisionColor: oppDiv.color,
         opponentXp: l.hostXp,
@@ -2011,12 +2032,12 @@ export function App() {
       loserEngageXp: xpSched.loserEngageXp,
       decryptedScoutLabel: intel?.label,
     };
-  }, [pendingShowdownTarget, playerXp, scoutIntelByDefender]);
+  }, [pendingShowdownTarget, playerXp, scoutIntelByDefender, displayNameFor]);
 
   const nowSec = Math.floor(Date.now() / 1000);
   const faucetCooldownLeft = Math.max(0, faucetNextReady - nowSec);
-  const scopedFaucetClaim = activeAccount && faucetClaimStatus?.account === activeAccount.toLowerCase() && faucetClaimStatus.token === shardAddr.toLowerCase() ? Number(faucetClaimStatus.claimed) : null;
-  const { oneTime: faucetOneTime, claimed: faucetClaimed, checking: faucetChecking, disabled: faucetUnavailable, label: faucetLabel } = starterFaucetStatus(chainContracts?.faucetPolicy, scopedFaucetClaim, faucetCooldownLeft);
+  const { oneTime: faucetOneTime, claimed: faucetClaimed, checking: faucetChecking, disabled: faucetUnavailable, label: baseFaucetLabel } = starterFaucetStatus(chainContracts?.faucetPolicy, scopedStarterClaim === null ? null : Number(scopedStarterClaim), faucetCooldownLeft);
+  const faucetLabel = faucetCheckFailed ? "Unable to check claim — retry" : baseFaucetLabel;
   const faucetDisabled = faucetUnavailable || !!busyMessage;
 
 
@@ -2841,8 +2862,7 @@ export function App() {
                       </h2>
                       <p className="text-xs text-stone-400">
                         Click <strong className="text-amber-300">Prepare 3v3 VS Clash</strong> on
-                        any challenger to edit your 3 fighters and view both squads side-by-side
-                        before fighting. Opponent details are hidden here; blockchain metadata may remain public.
+                        a lobby to choose your 3 fighters before fighting. The host is shown, but opponent fighters remain sealed in the interface; blockchain metadata may remain public.
                       </p>
                     </div>
                   </div>
@@ -2856,7 +2876,7 @@ export function App() {
                           key={lobby.lobbyId}
                           className="rounded-2xl border-2 border-red-900/50 hover:border-amber-500/70 bg-gradient-to-b from-stone-900 via-[#0b0810] to-black overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-1 shadow-xl"
                         >
-                          {/* Sealed War Sigil Banner — ICON ONLY. No name, no attributes, no image. */}
+                          {/* Sealed fighter banner: sigils reveal no fighter artwork or stats. */}
                           <div className="relative h-44 w-full overflow-hidden bg-gradient-to-b from-red-950/40 via-[#0d070e] to-black">
                             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(239,68,68,0.25),transparent_70%)]" />
 
@@ -2886,13 +2906,14 @@ export function App() {
 
                             <div className="absolute bottom-2.5 inset-x-0 text-center">
                               <span className="text-[10px] font-mono uppercase tracking-widest text-stone-500">
-                                Challenger hidden
+                                Fighters sealed
                               </span>
                             </div>
                           </div>
 
                           {/* 3 Encrypted Opponent War Sigils (Skull, Scorpion, Reaver — SIGILS ONLY) */}
                           <div className="p-4 space-y-3">
+                            <LobbyHostIdentity host={lobby.host} handle={lobby.isChampionBot ? "Veilborn Bot" : displayNameFor(lobby.host, lobby.hostHandle)} isBot={lobby.isChampionBot} isMine={isMe} />
                             <div className="text-xs text-amber-300 text-center font-bold">200 cSHARD POT</div>
 
                             {isMe ? (
@@ -3280,6 +3301,7 @@ export function App() {
                     >
                       {faucetLabel}
                     </button>
+                    {faucetCheckFailed && <button type="button" onClick={() => void refreshStarterClaim().catch(() => {})} className="text-xs text-amber-200 underline">Retry checking starter claim</button>}
                   </div>
                 </div>
               </div>

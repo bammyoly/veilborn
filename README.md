@@ -2,12 +2,12 @@
 
 VEILBORN is an experimental **Ethereum Sepolia** game built with **Zama FHEVM**. Players summon encrypted fighters, build squads, fight three-lane battles, complete quests, fuse matching fighters and host four- or eight-player tournaments with confidential cSHARD prizes. Smart contracts operate on encrypted fighter data; the player can request authorized decryption of their own fighters.
 
-> **Testnet prototype, not production financial software.** Contracts, privacy and economics have not been independently audited. Wallet addresses and other metadata remain public; hidden opponent details in the interface are not on-chain anonymity. Dependency audit findings, including a critical MongoDB driver advisory, require remediation and compatibility testing; a package advisory alone does not establish exploitation.
+## Links
 
-**App:** `https://veilborn-arena.vercel.app/` (testnet). Domain got been flagged by Zerion/Blockaid; Appeal in progress.
-**Demo video:** Not yet supplied. The in-game transition clips are not a submission demo.  
-**Network:** Ethereum Sepolia (`11155111`). Players need Sepolia ETH for gas.  
-**In-app guides:** `/guide`, `/combatants` and `/protocol`, linked from the landing page.
+- **App:** [veilborn-arena.vercel.app](https://veilborn-arena.vercel.app/) (Testnet). The domain has been flagged by Zerion and Blockaid, and an appeal is in progress (OKX Wallet is recommended).
+- **Demo video:** Not yet supplied. The transition clips inside the game are not a submission demo.
+- **Network:** Ethereum Sepolia (`11155111`). Players need Sepolia ETH for gas.
+- **Guides:** `/guide`, `/combatants` and `/protocol`, linked from the landing page.
 
 ## Quick tour
 
