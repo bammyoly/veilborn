@@ -5,6 +5,7 @@ import { DesktopExperienceNotice } from "./components/DesktopExperienceNotice";
 import { OwnerPurchaseTotal } from "./components/OwnerPurchaseTotal";
 import { LobbyHostIdentity } from "./components/LobbyHostIdentity";
 import { LobbyRefreshControl } from "./components/LobbyRefreshControl";
+import { TelegramConnection } from "./components/TelegramConnection";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useWalletClient } from "wagmi";
@@ -85,6 +86,7 @@ import { SavedSquadManager } from "./components/SavedSquads";
 import { InfoPage } from "./components/InfoPages";
 import { starterFaucetStatus } from "./lib/faucet";
 import { useStarterClaim } from "./lib/useStarterClaim";
+import { useTelegramConnection } from "./lib/useTelegramConnection";
 import { OnchainQuests, QUEST_ABI } from "./components/OnchainQuests";
 import { api, isValidUsername, type BackendUser } from "./lib/api";
 import { parseOnchainProfile, type OnchainProfileTuple } from "./lib/profile";
@@ -497,9 +499,7 @@ export function App() {
   const [usernameDraft, setUsernameDraft] = useState("");
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState(false);
-  const [telegramUrl, setTelegramUrl] = useState("");
-  const [telegramStatus, setTelegramStatus] = useState("");
-  const [telegramBusy, setTelegramBusy] = useState(false);
+  const telegram = useTelegramConnection({account:activeAccount,wallet:activeWalletClient,chainId:walletChainId,connector:selectedConnector,visible:activeTab === "lobby"});
 
   // Barracks sorting (rarity / ability power / stats / name)
   const [barracksSort, setBarracksSort] = useState<
@@ -986,19 +986,6 @@ export function App() {
     } catch (err: unknown) {
       setUsernameError((err as Error).message || "Failed to save username");
     }
-  };
-
-  const handleTelegram = async (action: "link" | "status" | "unlink") => {
-    if (!activeAccount || !activeWalletClient || !api.enabled) { setTelegramStatus("Configure a backend and connect your wallet first."); return; }
-    try {
-      setTelegramBusy(true); setTelegramStatus("");
-      await api.signIn(activeAccount, message => activeWalletClient.signMessage({ account: activeAccount, message }));
-      const result = await api.telegram(action, activeAccount);
-      if (action === "link" && result.url) { setTelegramUrl(result.url); setTelegramStatus("Open the private link below and tap Start in Telegram. Then check status."); }
-      if (action === "status") setTelegramStatus(result.linked ? "Telegram connected. Notifications require the backend watcher to be running." : "Telegram is not linked yet.");
-      if (action === "unlink") { setTelegramUrl(""); setTelegramStatus("Telegram disconnected."); }
-    } catch (err) { setTelegramStatus((err as Error).message || "Telegram setup failed."); }
-    finally { setTelegramBusy(false); }
   };
 
   /** Display name for any wallet: backend username → onchain handle → truncated address */
@@ -2789,17 +2776,7 @@ export function App() {
             {activeTab === "lobby" && (
               <div className="space-y-8">
                 <FightExplorer arena={arenaAddr} account={activeAccount} wallet={activeWalletClient} sdk={zamaSdk} enabled={safeSummonStatus === "available"} refresh={() => Promise.all([refreshPlayerState(activeAccount),refreshArenaWorld(activeAccount)])} />
-                <div className="rounded-xl border border-cyan-700/50 bg-cyan-950/20 p-4 text-sm text-stone-200">
-                  <div className="font-bold text-cyan-200">Telegram lobby alerts</div>
-                  <p className="text-xs text-stone-400 mt-1">Connected Telegram accounts receive new player-lobby alerts, plus private updates when their own lobby is challenged or its result is verified. Bot lobbies are excluded from new-lobby alerts. Disconnect to stop alerts.</p>
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    <button disabled={telegramBusy} onClick={() => handleTelegram("link")} className="rounded-lg border border-cyan-500 px-3 py-2 text-xs font-bold disabled:opacity-50">Connect Telegram</button>
-                    <button disabled={telegramBusy} onClick={() => handleTelegram("status")} className="rounded-lg border border-stone-600 px-3 py-2 text-xs disabled:opacity-50">Check status</button>
-                    <button disabled={telegramBusy} onClick={() => handleTelegram("unlink")} className="rounded-lg border border-stone-600 px-3 py-2 text-xs disabled:opacity-50">Disconnect</button>
-                  </div>
-                  {telegramUrl && <a href={telegramUrl} target="_blank" rel="noreferrer" className="block mt-2 text-xs text-cyan-300 underline">Open private Telegram linking link (expires in 10 minutes)</a>}
-                  {telegramStatus && <p role="status" className="mt-2 text-xs text-stone-300">{telegramStatus}</p>}
-                </div>
+                <TelegramConnection {...telegram} />
                 {/* Lobby Hero Banner */}
                 <div className="relative rounded-2xl border-2 border-red-800/60 bg-gradient-to-r from-[#14080d] via-[#1b0b12] to-[#120b07] p-6 sm:p-8 overflow-hidden shadow-2xl">
                   <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">

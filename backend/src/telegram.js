@@ -53,7 +53,7 @@ async function scanOpenedLobbies({provider, iface, arena, safe, cursor, Cursor, 
 function createTelegram({ app, auth, mongoose, token, username, webhookSecret, rpcUrl, arena, startBlock }) {
   if (!token || !/^[A-Za-z0-9_]{5,32}$/.test(username || '') || !webhookSecret || !rpcUrl || !/^0x[a-fA-F0-9]{40}$/.test(arena || '')) throw new Error('Incomplete Telegram configuration');
   const pendingSchema = new mongoose.Schema({ code: {type:String,unique:true}, address:String, expiresAt:{type:Date,index:{expires:0}} });
-  const linkSchema = new mongoose.Schema({ address:{type:String,unique:true}, chatId:String });
+  const linkSchema = new mongoose.Schema({ address:{type:String,unique:true}, chatId:String, telegramUsername:String });
   const cursorSchema = new mongoose.Schema({ key:{type:String,unique:true}, block:Number });
   const jobSchema = new mongoose.Schema({ key:{type:String,unique:true}, address:String, text:String, state:{type:String,default:'pending'}, attempts:{type:Number,default:0}, nextAt:{type:Date,default:Date.now} });
   const Pending = mongoose.model('TelegramPending',pendingSchema), Link = mongoose.model('TelegramLink',linkSchema), Cursor = mongoose.model('TelegramCursor',cursorSchema), Job = mongoose.model('TelegramJob',jobSchema);
@@ -61,10 +61,20 @@ function createTelegram({ app, auth, mongoose, token, username, webhookSecret, r
   const abi = ['event LobbyEntered(uint256 indexed lobbyId,address indexed host,bool isChampionBot)','event LobbyFightResolved(uint256 indexed lobbyId,uint256 indexed battleId,address indexed challenger,address host,uint8 fightTier,uint32 engagementXpAwarded,bytes32 resultHandle)','event BattleVerified(uint256 indexed battleId,address indexed winner,uint8 resultMask,uint32 victoryBonusXp)','function battles(uint256) view returns (address attacker,address defender,uint40 timestamp,uint8 fightTier,bool isLobbyFight,bool settledOnLeaderboard,uint8 revealedMask,bytes32 encryptedMask)'];
   const iface=new Interface(abi), contract=new Contract(arena,abi,provider);
   app.post('/api/telegram/link',auth.authenticate,async(req,res)=>{
-    try { const code=crypto.randomBytes(24).toString('base64url'); await Pending.deleteMany({address:req.walletAddress}); await Pending.create({code,address:req.walletAddress,expiresAt:new Date(Date.now()+10*60*1000)}); res.json({url:`https://t.me/${username}?start=${code}`,expiresIn:600}); }
+    try { const code=crypto.randomBytes(24).toString('base64url'); await Pending.deleteMany({address:req.walletAddress}); await Pending.create({code,address:req.walletAddress,expiresAt:new Date(Date.now()+10*60*1000)}); res.set('Cache-Control','no-store'); res.json({url:`https://t.me/${username}?start=${code}`,expiresIn:600,statusToken:auth.issueTelegramStatusToken(req.walletAddress)}); }
     catch { res.status(500).json({error:'Unable to create Telegram link'}); }
   });
-  app.get('/api/telegram/status',auth.authenticate,async(req,res)=>{ try { res.json({ linked:!!(await Link.exists({address:req.walletAddress})) }); } catch {res.status(500).json({error:'Unable to check Telegram status'});} });
+  async function readTelegramStatus(req,res,issueToken) {
+    try {
+      const link = await Link.findOne({address:req.walletAddress}, {telegramUsername:1}).lean();
+      res.set('Cache-Control','no-store');
+      const result = {linked:!!link, username:link?.telegramUsername || null};
+      if (issueToken) result.statusToken=auth.issueTelegramStatusToken(req.walletAddress);
+      res.json(result);
+    } catch {res.status(500).json({error:'Unable to check Telegram status'});}
+  }
+  app.get('/api/telegram/status',auth.authenticate,(req,res)=>readTelegramStatus(req,res,true));
+  app.get('/api/telegram/status-read',auth.authenticateTelegramStatus,(req,res)=>readTelegramStatus(req,res,false));
   app.post('/api/telegram/unlink',auth.authenticate,async(req,res)=>{ try { await Link.deleteOne({address:req.walletAddress}); await Pending.deleteMany({address:req.walletAddress}); res.json({ok:true}); } catch {res.status(500).json({error:'Unable to unlink Telegram'});} });
   app.post('/api/telegram/webhook',async(req,res)=>{
     const supplied=Buffer.from(req.get('x-telegram-bot-api-secret-token')||''), expected=Buffer.from(webhookSecret);
@@ -76,13 +86,15 @@ function createTelegram({ app, auth, mongoose, token, username, webhookSecret, r
       const start = /^\/start(?:@[A-Za-z0-9_]+)?(?:\s+(.+))?$/.exec(msg.text.trim());
       if (!start) return res.sendStatus(200);
       const code = start[1] && /^[A-Za-z0-9_-]{32}$/.test(start[1]) ? start[1] : null;
-      if (!code) return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'To link your wallet, return to VEILBORN, select Connect Telegram and open the new private link. If you already linked, use Check status in the game.'});
+      if (!code) return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'To link your wallet, return to VEILBORN, select Connect Telegram and open the new private link. If you already linked, return to the game to see your status.'});
       const pending=await Pending.findOneAndDelete({code,expiresAt:{$gt:new Date()}}).lean();
-      if (!pending) return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'This link may have expired or already been used. Check status in VEILBORN; if it is not linked, request a new Connect Telegram link.'});
-      await Link.findOneAndUpdate({address:pending.address},{$set:{chatId:String(msg.chat.id)}},{upsert:true});
+      if (!pending) return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'This link may have expired or already been used. Return to VEILBORN; if it is not connected, request a new Connect Telegram link.'});
+      const telegramUsername = typeof msg.from?.username === 'string' && /^[A-Za-z0-9_]{5,32}$/.test(msg.from.username) ? msg.from.username : null;
+      const update = telegramUsername ? {$set:{chatId:String(msg.chat.id),telegramUsername}} : {$set:{chatId:String(msg.chat.id)},$unset:{telegramUsername:1}};
+      await Link.findOneAndUpdate({address:pending.address},update,{upsert:true});
       // Telegram executes this Bot API method from the webhook response. The
       // private code and wallet address are never echoed into the message.
-      return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'Your wallet is connected to VEILBORN Telegram alerts. Return to the game and select Check status to confirm.'});
+      return res.json({method:'sendMessage',chat_id:msg.chat.id,text:'Your wallet is connected to VEILBORN Telegram alerts. Return to the game; your connection status will update automatically.'});
     } catch {res.sendStatus(500);}
   });
   async function enqueue(log) {

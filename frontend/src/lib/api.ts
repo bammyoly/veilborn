@@ -31,6 +31,29 @@ export interface BackendFight {
 }
 
 let session: { address: string; token: string; expiresAt: number } | null = null;
+export interface TelegramStatus { linked?: boolean; username?: string | null; statusToken?: string; url?: string; }
+export class TelegramStatusAuthorizationRequired extends Error {
+  constructor() { super("Sign a wallet message to check your Telegram connection."); this.name = "TelegramStatusAuthorizationRequired"; }
+}
+// Only a 12-hour, read-only Telegram-status token is stored per browser tab.
+// The full wallet session remains in memory and is never written to storage.
+const telegramTokens = new Map<string,string>();
+const telegramTokenKey = (address: string) => `veilborn:telegram-status:${address.toLowerCase()}`;
+function saveTelegramStatusToken(address: string, token?: string) {
+  if (!token) return;
+  const key=telegramTokenKey(address);telegramTokens.set(key,token);
+  try { sessionStorage.setItem(key,token); } catch { /* memory-only fallback */ }
+}
+function getTelegramStatusToken(address: string): string | null {
+  const key=telegramTokenKey(address);
+  try { return sessionStorage.getItem(key) || telegramTokens.get(key) || null; } catch { return telegramTokens.get(key) || null; }
+}
+function clearTelegramStatusToken(address: string) {
+  const key=telegramTokenKey(address);telegramTokens.delete(key);
+  try { sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
+}
+class ApiError extends Error { constructor(message: string, readonly status: number) { super(message); } }
+
 
 const LS_USERS_KEY = "veilborn_users_v1";
 const LS_FIGHTS_KEY = "veilborn_fights_v1";
@@ -59,7 +82,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error((body as { error?: string }).error || `API ${res.status}`);
+    throw new ApiError((body as { error?: string }).error || `API ${res.status}`, res.status);
   }
   return res.json() as Promise<T>;
 }
@@ -113,9 +136,33 @@ export const api = {
     return apiFetch<SavedSquadSet>(`/api/squads/${arena}`,{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.token}`},body:JSON.stringify(data)});
   },
 
-  async telegram(action: "link" | "status" | "unlink", address: string): Promise<{url?: string; linked?: boolean}> {
+  async telegram(action: "link" | "status" | "unlink", address: string): Promise<TelegramStatus> {
     if (!API_URL || !session || session.address !== address.toLowerCase() || session.expiresAt <= Date.now()) throw new Error("Sign in with your wallet first");
-    return apiFetch(`/api/telegram/${action}`, { method: action === "status" ? "GET" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` } });
+    const token = session.token;
+    let result: TelegramStatus;
+    try {
+      result = await apiFetch<TelegramStatus>(`/api/telegram/${action}`, { method: action === "status" ? "GET" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` } });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401 && session?.token === token) session = null;
+      throw error;
+    }
+    if (action === "unlink") clearTelegramStatusToken(address);
+    else saveTelegramStatusToken(address, result.statusToken);
+    return result;
+  },
+  async telegramStatus(address: string): Promise<TelegramStatus> {
+    if (!API_URL) throw new Error("Configure a backend to use Telegram alerts.");
+    if (session && session.address === address.toLowerCase() && session.expiresAt > Date.now()) {
+      try { return await api.telegram("status",address); }
+      catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
+    }
+    const token=getTelegramStatusToken(address);
+    if (!token) throw new TelegramStatusAuthorizationRequired();
+    try { return await apiFetch<TelegramStatus>("/api/telegram/status-read", {headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}}); }
+    catch (error) {
+      if (error instanceof ApiError && error.status === 401) { clearTelegramStatusToken(address); throw new TelegramStatusAuthorizationRequired(); }
+      throw error;
+    }
   },
 
   /** Fetch a user's profile (username) by wallet address */

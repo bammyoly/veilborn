@@ -14,6 +14,26 @@ function createWalletAuth({ origins, secret, production }) {
     const payload = b64(JSON.stringify({ address, exp: Date.now() + 12 * 60 * 60 * 1000 }));
     return `${payload}.${mac(payload)}`;
   }
+  // A separate, domain-separated token can only read Telegram link status.
+  // It cannot authenticate any wallet write or access saved squads.
+  function issueTelegramStatusToken(address) {
+    if (!/^0x[a-f0-9]{40}$/.test(address)) throw Error('Invalid wallet address');
+    const payload = b64(JSON.stringify({ address, scope: 'telegram-status', exp: Date.now() + 12 * 60 * 60 * 1000 }));
+    return `${payload}.${mac(`telegram-status:${payload}`)}`;
+  }
+  function authenticateTelegramStatus(req, res, next) {
+    try {
+      const value = (req.get('authorization') || '').match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/)?.[1];
+      if (!value) throw Error('missing token');
+      const [payload, sig] = value.split('.');
+      const a = Buffer.from(sig), b = Buffer.from(mac(`telegram-status:${payload}`));
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw Error('bad token');
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString());
+      if (parsed.scope !== 'telegram-status' || !/^0x[a-f0-9]{40}$/.test(parsed.address) || !Number.isFinite(parsed.exp) || parsed.exp <= Date.now()) throw Error('expired token');
+      req.walletAddress = parsed.address;
+      next();
+    } catch { res.status(401).json({ error: 'Telegram status authorization required or expired' }); }
+  }
   function authenticate(req, res, next) {
     try {
       const value = (req.get('authorization') || '').match(/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/)?.[1];
@@ -57,6 +77,6 @@ function createWalletAuth({ origins, secret, production }) {
       res.json({ token: token(record.address), address: record.address, expiresIn: 43200 });
     } catch { res.status(401).json({ error: 'Invalid signature or challenge' }); }
   }
-  return { challenge, verify, authenticate, setModel(model) { Challenge = model; } };
+  return { challenge, verify, authenticate, issueTelegramStatusToken, authenticateTelegramStatus, setModel(model) { Challenge = model; } };
 }
 module.exports = { createWalletAuth };
