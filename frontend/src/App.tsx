@@ -4,6 +4,7 @@ import { LandingExperience } from "./components/LandingExperience";
 import { DesktopExperienceNotice } from "./components/DesktopExperienceNotice";
 import { OwnerPurchaseTotal } from "./components/OwnerPurchaseTotal";
 import { LobbyHostIdentity } from "./components/LobbyHostIdentity";
+import { LobbyRefreshControl } from "./components/LobbyRefreshControl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAccount, useWalletClient } from "wagmi";
@@ -481,6 +482,9 @@ export function App() {
 
   // Veil Fight Lobby, Commanders, Scouting & Battle Stage
   const [openLobbies, setOpenLobbies] = useState<OpenLobbyItem[]>([]);
+  const [lobbyRefreshing, setLobbyRefreshing] = useState(false);
+  const [lobbyRefreshStatus, setLobbyRefreshStatus] = useState("");
+  const manualLobbyRefreshRef = useRef(false);
   const [commanders, setCommanders] = useState<CommanderEntry[]>([]);
   const [scoutIntelByDefender, setScoutIntelByDefender] = useState<Record<string, ScoutIntel>>({});
   const [scoutTarget, setScoutTarget] = useState<CommanderEntry | null>(null);
@@ -534,7 +538,7 @@ export function App() {
   const playerRefreshGeneration = useRef(0);
   const refreshArenaWorld = useCallback(
     async (viewer?: Address | null) => {
-      if (!arenaAddr || !shardAddr) return;
+      if (!arenaAddr || !shardAddr) return false;
       const generation = ++worldRefreshGeneration.current;
       try {
         // 1. Read Commanders
@@ -637,8 +641,6 @@ export function App() {
             return entry;
           }),
         );
-        setCommanders(entries);
-
         // 2. Read Open PvP Veil Fight Lobbies (100 cSHARD Stake Pit)
         const lobbyIds = (await sepoliaPublicClient.readContract({
           address: arenaAddr,
@@ -710,9 +712,14 @@ export function App() {
         // Put real human player lobbies FIRST, followed by Tiered Veil Champions!
         const activeLobbies = lobbyItems.filter((x): x is OpenLobbyItem => x !== null);
         activeLobbies.sort((a, b) => Number(a.isChampionBot) - Number(b.isChampionBot));
-        if (generation === worldRefreshGeneration.current) setOpenLobbies(activeLobbies);
+        if (generation !== worldRefreshGeneration.current || (viewer && forgeScopeRef.current !== `${arenaAddr.toLowerCase()}:${viewer.toLowerCase()}`)) return false;
+        setCommanders(entries);
+        setOpenLobbies(activeLobbies);
+        if (viewer) setMyActiveLobbyId(activeLobbies.find(l => l.host.toLowerCase() === viewer.toLowerCase())?.lobbyId ?? 0);
+        return true;
       } catch (err) {
         console.error("Failed refreshing arena world:", err);
+        return false;
       }
     },
     [arenaAddr, shardAddr, chainContracts],
@@ -861,7 +868,7 @@ export function App() {
     if (!activeAccount || activeTab !== "lobby") return;
     let alive = true, running = false;
     const update = async () => {
-      if (!alive || running || document.visibilityState === "hidden") return;
+      if (!alive || running || manualLobbyRefreshRef.current || document.visibilityState === "hidden") return;
       running = true;
       try { await refreshArenaWorld(activeAccount); } finally { running = false; }
     };
@@ -871,6 +878,20 @@ export function App() {
     document.addEventListener("visibilitychange", visible);
     return () => { alive = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
   }, [activeAccount, activeTab, refreshArenaWorld]);
+
+  const handleRefreshLobby = async () => {
+    if (!activeAccount || manualLobbyRefreshRef.current) return;
+    manualLobbyRefreshRef.current = true;
+    const scope = forgeScope;
+    setLobbyRefreshing(true); setLobbyRefreshStatus("");
+    try {
+      const ok = await refreshArenaWorld(activeAccount);
+      if (forgeScopeRef.current === scope) setLobbyRefreshStatus(ok ? "Lobby updated." : "Could not refresh the lobby. Please retry.");
+    } finally {
+      manualLobbyRefreshRef.current = false;
+      setLobbyRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     if (activeAccount) {
@@ -2769,8 +2790,8 @@ export function App() {
               <div className="space-y-8">
                 <FightExplorer arena={arenaAddr} account={activeAccount} wallet={activeWalletClient} sdk={zamaSdk} enabled={safeSummonStatus === "available"} refresh={() => Promise.all([refreshPlayerState(activeAccount),refreshArenaWorld(activeAccount)])} />
                 <div className="rounded-xl border border-cyan-700/50 bg-cyan-950/20 p-4 text-sm text-stone-200">
-                  <div className="font-bold text-cyan-200">Telegram challenge alerts</div>
-                  <p className="text-xs text-stone-400 mt-1">Opt in to receive a private message when your lobby is challenged and when its result is verified. Your opponent is not named.</p>
+                  <div className="font-bold text-cyan-200">Telegram lobby alerts</div>
+                  <p className="text-xs text-stone-400 mt-1">Connected Telegram accounts receive new player-lobby alerts, plus private updates when their own lobby is challenged or its result is verified. Bot lobbies are excluded from new-lobby alerts. Disconnect to stop alerts.</p>
                   <div className="flex flex-wrap gap-2 mt-3">
                     <button disabled={telegramBusy} onClick={() => handleTelegram("link")} className="rounded-lg border border-cyan-500 px-3 py-2 text-xs font-bold disabled:opacity-50">Connect Telegram</button>
                     <button disabled={telegramBusy} onClick={() => handleTelegram("status")} className="rounded-lg border border-stone-600 px-3 py-2 text-xs disabled:opacity-50">Check status</button>
@@ -2798,7 +2819,7 @@ export function App() {
                         challenger&apos;s details stay{" "}
                         <strong className="text-red-300">hidden in the interface</strong> behind{" "}
                         <strong className="text-red-300">Skull, Scorpion &amp; Reaver War Sigils</strong>{" "}
-                        — no names, no stats, no images. Only the verdict is revealed. Clash for
+                        — no fighter names, stats or portraits in the interface. Host identity and on-chain metadata are public. Clash for
                         the <strong className="text-emerald-400">200 cSHARD Pot</strong>!
                       </p>
                     </div>
@@ -2867,6 +2888,7 @@ export function App() {
                     </div>
                   </div>
 
+                  <LobbyRefreshControl refreshing={lobbyRefreshing} status={lobbyRefreshStatus} onRefresh={() => void handleRefreshLobby()} />
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
                     {openLobbies.map((lobby) => {
                       const isMe = lobby.host.toLowerCase() === activeAccount.toLowerCase();
