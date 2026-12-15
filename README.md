@@ -4,10 +4,16 @@
 
 VEILBORN is a confidential on-chain arena battler on **Ethereum Sepolia**, powered by the **Zama Protocol**. Summon encrypted fighters, assemble a three-combatant squad, challenge players or guardians, and verify battle results on-chain. Fuse fighters, take on quests, and compete in prize tournaments as you grow your roster.
 
+# Links
+
 **Play:** [veilborn-arena.vercel.app](https://veilborn-arena.vercel.app/)
+
 **Demo Video** [https://youtu.be/YVFS95df3nY](https://youtu.be/YVFS95df3nY)
+
 **Network:** Ethereum Sepolia (`11155111`) · Sepolia ETH is needed for gas  
+
 **Wallet:** OKX Wallet is recommended through an injected-wallet connection where supported. The domain has been flagged by Blockaid and an appeal is in progress.
+
 **Explore:** [How to Play](https://veilborn-arena.vercel.app/guide) · [The Combatants](https://veilborn-arena.vercel.app/combatants) · [The Protocol](https://veilborn-arena.vercel.app/protocol)
 
 > **This project is not audited, endorsed or operated by Zama. Use at your own risk.**
@@ -34,7 +40,7 @@ This experience depends on more than a hidden card design: the [FHE combat circu
 
 The verification transaction confirms that the public result matches the recorded encrypted handle under Zama's proof system. The contract does not publish an independently replayable proof of each random draw. Lobby pot transfers are computed during the fight; the separate verification transaction records the result and eligible XP.
 
-## Judge's quick tour
+## Quick tour
 
 1. Open the landing page and visit **How to Play**, **The Combatants** and **The Protocol**. These can be viewed before connecting a wallet.
 2. Connect a Sepolia wallet with test ETH. In the **Shard Sanctum**, claim the 500 cSHARD test faucet once per wallet; unmask the balance.
@@ -108,7 +114,7 @@ The attacker/challenger was `0x76233C3D6c4D1A715Acad5D83031E686b2a88349`; the ho
 
 **How to interpret a result mask:** bits 0–2 indicate challenger lane wins, bit 3 indicates the challenger won at least two lanes, and bit 4 indicates valid funding. A zero mask denotes an invalid/unfunded fight, not an ordinary defender victory. The contract verifies the mask against the battle's recorded encrypted handle before updating the verified record.
 
-### Judge FAQ
+### FAQ
 
 - **Why does this game use FHE?** A sealed interface alone would not protect plaintext fighter data on-chain. VEILBORN uses encrypted fighter words so the arena can compute a fight while the players' fighter details remain protected by Zama's access controls.
 - **Who can unmask a fighter?** The arena grants the owner permission to request private decryption of their fighter data; opponents are not automatically granted that permission.
@@ -255,7 +261,7 @@ A live [summon settlement](https://sepolia.etherscan.io/tx/0x92b30de8d7e53c32b82
 
 ## Local setup and tests
 
-**Prerequisites:** Node.js 22 or newer is recommended by the installed Zama SDK, npm, a Sepolia wallet, Sepolia ETH and network access to an RPC and Zama services. Dependency scans have flagged a critical MongoDB driver advisory; review and remediate affected dependencies before production use. The frontend can be explored without deploying contracts. Do not place private keys or bot secrets in frontend files or share them with judges.
+**Prerequisites:** Node.js 22 or newer is recommended by the installed Zama SDK, npm, a Sepolia wallet, Sepolia ETH and network access to an RPC and Zama services. Dependency scans have flagged a critical MongoDB driver advisory; review and remediate affected dependencies before production use. The frontend can be explored without deploying contracts. 
 
 ```bash
 # From the repository root
